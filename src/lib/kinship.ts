@@ -15,19 +15,24 @@ import type { FamilyGraph } from './graph';
  *     up), within 3 generations above or below you.
  *   - In-laws (your partner's blood relatives): up to second cousins
  *     (common ancestor up to 3 levels above your partner), same generation
- *     as you only.
+ *     as you only, plus your partner's parents and grandparents.
  *   - Your partner(s) and the partners of your visible blood relatives are
  *     shown so that children connect to both parents.
  *   - "Connector" people are ancestors outside the window that are needed to
  *     draw the line to someone visible (for example the great-great-
  *     grandparents shared with a third cousin). They show as faded name-only
  *     nodes. Turn them off with showConnectors: false.
+ *
+ * The same window applies everywhere in the app: what you can see, and
+ * which records you can edit (with an editor role on their tree).
  */
 export interface VisibilityRules {
   bloodAncestorDepth: number;
   bloodGenerationWindow: number;
   inLawAncestorDepth: number;
   inLawGenerationWindow: number;
+  /** Your partner's direct ancestors shown as full in-laws (2 = parents and grandparents). */
+  inLawAncestorsShown: number;
   showRelativesPartners: boolean;
   showConnectors: boolean;
 }
@@ -37,6 +42,7 @@ export const DEFAULT_RULES: VisibilityRules = {
   bloodGenerationWindow: 3,
   inLawAncestorDepth: 3,
   inLawGenerationWindow: 0,
+  inLawAncestorsShown: 2,
   showRelativesPartners: true,
   showConnectors: true,
 };
@@ -106,6 +112,11 @@ const removed = (n: number) =>
 
 /** English label for common ancestor d levels up, k levels down. */
 export function kinshipLabel(d: number, k: number): string {
+  const label = rawLabel(d, k);
+  return label[0].toUpperCase() + label.slice(1);
+}
+
+function rawLabel(d: number, k: number): string {
   if (d === 0 && k === 0) return 'You';
   if (d === 0) return k === 1 ? 'Child' : `${greats(k - 2)}grandchild`;
   if (k === 0) return d === 1 ? 'Parent' : `${greats(d - 2)}grandparent`;
@@ -185,6 +196,11 @@ export function computeVisibility(
   for (const partner of partners) {
     if (!visible.has(partner)) {
       visible.set(partner, { id: partner, generation: 0, kind: 'partner', label: 'Partner' });
+    }
+    const ancestors = walk(graph, partner, rules.inLawAncestorsShown, up(graph));
+    for (const [id, d] of ancestors.depth) {
+      if (d === 0 || visible.has(id)) continue;
+      visible.set(id, { id, generation: -d, kind: 'inlaw', label: `${kinshipLabel(d, 0)}-in-law` });
     }
     const inlaws = relativesOf(graph, partner, rules.inLawAncestorDepth, rules.inLawGenerationWindow);
     for (const [id, f] of inlaws) {

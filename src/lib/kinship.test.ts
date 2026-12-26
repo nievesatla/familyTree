@@ -89,10 +89,19 @@ describe('computeVisibility (default rules)', () => {
     expect(kind('wife_niece')).toBeUndefined();
   });
 
-  it("keeps the in-laws' parents only as faded connectors", () => {
-    expect(kind('wife_mom')).toBe('connector');
-    expect(kind('wife_c2p')).toBe('connector');
+  it("shows your partner's parents and grandparents as in-laws", () => {
+    expect(kind('wife_mom')).toBe('inlaw');
+    expect(vis.get(k('wife_mom'))?.label).toBe('Parent-in-law');
     expect(vis.get(k('wife_mom'))?.generation).toBe(-1);
+    expect(kind('wife_gm')).toBe('inlaw');
+    expect(vis.get(k('wife_gm'))?.label).toBe('Grandparent-in-law');
+  });
+
+  it("keeps the rest of the in-laws' line only as faded connectors", () => {
+    expect(kind('wife_ggm')).toBe('connector');
+    expect(kind('wife_c2p')).toBe('connector');
+    expect(kind('wife_aunt')).toBe('connector');
+    expect(kind('wife_gggm')).toBeUndefined();
   });
 
   it("shows partners of your blood relatives", () => {
@@ -112,6 +121,7 @@ describe('computeVisibility (default rules)', () => {
       bloodGenerationWindow: 3,
       inLawAncestorDepth: 3,
       inLawGenerationWindow: 0,
+      inLawAncestorsShown: 0,
       showRelativesPartners: false,
       showConnectors: false,
     });
@@ -124,17 +134,17 @@ describe('computeVisibility (default rules)', () => {
 describe('kinshipLabel', () => {
   it.each([
     [0, 1, 'Child'],
-    [0, 2, 'grandchild'],
-    [0, 3, 'great-grandchild'],
+    [0, 2, 'Grandchild'],
+    [0, 3, 'Great-grandchild'],
     [1, 0, 'Parent'],
-    [3, 0, 'great-grandparent'],
+    [3, 0, 'Great-grandparent'],
     [4, 0, 'great-great-grandparent'.replace('great-great', '2x great')],
     [1, 1, 'Sibling'],
     [2, 1, 'Aunt/Uncle'],
-    [3, 1, 'great-aunt/uncle'],
-    [4, 1, 'great-great-aunt/uncle'],
+    [3, 1, 'Great-aunt/uncle'],
+    [4, 1, 'Great-great-aunt/uncle'],
     [1, 2, 'Niece/Nephew'],
-    [1, 3, 'grandniece/nephew'],
+    [1, 3, 'Grandniece/nephew'],
     [2, 2, '1st cousin'],
     [2, 3, '1st cousin once removed'],
     [4, 4, '3rd cousin'],
@@ -175,7 +185,7 @@ describe('buildGraph merging', () => {
     const vis = computeVisibility(graph, me);
     expect(vis.get(graph.canonical('A/dad')!)?.label).toBe('Parent');
     expect(vis.get(graph.canonical('B/mom')!)?.label).toBe('Parent');
-    expect(vis.get(graph.canonical('C/ggp')!)?.label).toBe('great-grandparent');
+    expect(vis.get(graph.canonical('C/ggp')!)?.label).toBe('Great-grandparent');
   });
 
   it('ignores pending links', () => {

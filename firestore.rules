@@ -4,11 +4,10 @@ rules_version = '2';
 //   - A tree has members: owner, editor (can add and change people), viewer.
 //   - Membership lives in trees/{treeId}/members/{uid}.
 //   - You join a tree only as its creator or with an unexpired invite.
-//   - Deceased people in trees marked "discoverable" can be found by any
-//     signed-in user (for linking trees). Living people never can.
-//   - The cousin-window visibility rule is applied in the app for now. Enforcing
-//     it here needs a Cloud Function that maintains who can see whom; see
-//     docs/overview.md, "What is not done yet".
+//   - No search across trees in the MVP: you only read trees you belong to.
+//   - The cousin-window visibility rule (what you see and can edit) is applied
+//     in the app for now. Enforcing it here needs a Cloud Function that keeps
+//     a per-person "who can see this" list; see docs/overview.md.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -19,8 +18,6 @@ service cloud.firestore {
     function roleIn(treeId) { return get(memberPath(treeId)).data.role; }
     function canEdit(treeId) { return isMember(treeId) && roleIn(treeId) in ['owner', 'editor']; }
     function isOwner(treeId) { return isMember(treeId) && roleIn(treeId) == 'owner'; }
-    // getAfter so a batch that turns on discoverable can update people in the same commit.
-    function treeAfter(treeId) { return getAfter(/databases/$(database)/documents/trees/$(treeId)).data; }
 
     function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
     function onlyKeys(keys) { return request.resource.data.keys().hasOnly(keys); }
@@ -36,16 +33,14 @@ service cloud.firestore {
     match /trees/{treeId} {
       allow read: if isMember(treeId);
       allow create: if signedIn()
-        && onlyKeys(['name', 'ownerId', 'discoverable', 'createdAt', 'updatedAt'])
+        && onlyKeys(['name', 'ownerId', 'createdAt', 'updatedAt'])
         && request.resource.data.ownerId == uid()
         && str(request.resource.data.name, 1, 100)
-        && request.resource.data.discoverable is bool
         // The creator's owner membership must be written in the same batch.
         && getAfter(memberPath(treeId)).data.role == 'owner';
       allow update: if isOwner(treeId)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'discoverable', 'updatedAt'])
-        && str(request.resource.data.name, 1, 100)
-        && request.resource.data.discoverable is bool;
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'updatedAt'])
+        && str(request.resource.data.name, 1, 100);
       allow delete: if false; // not offered in the first draft
 
       match /members/{memberId} {
@@ -88,18 +83,14 @@ service cloud.firestore {
       match /people/{personId} {
         function validPerson() {
           let d = request.resource.data;
-          return onlyKeys(['treeId', 'firstName', 'lastName', 'livedIn', 'isLiving', 'discoverable',
-                           'searchTokens', 'photoUrl', 'photoPath', 'linkedUid', 'createdBy',
+          return onlyKeys(['treeId', 'firstName', 'lastName', 'livedIn', 'isLiving',
+                           'photoUrl', 'photoPath', 'linkedUid', 'createdBy',
                            'createdAt', 'updatedAt'])
             && d.treeId == treeId
             && str(d.firstName, 1, 100)
             && str(d.lastName, 0, 100)
             && str(d.livedIn, 0, 200)
             && d.isLiving is bool
-            && d.discoverable is bool
-            // Living people are never findable by strangers.
-            && (d.discoverable == false || (d.isLiving == false && treeAfter(treeId).discoverable == true))
-            && d.searchTokens is list && d.searchTokens.size() <= 100
             && (d.photoUrl == null || str(d.photoUrl, 1, 2000))
             && (d.photoPath == null || d.photoPath == 'trees/' + treeId + '/people/' + personId + '/photo.jpg');
         }
@@ -133,12 +124,6 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if canEdit(treeId);
       }
-    }
-
-    // Search across trees: only discoverable records (deceased people in trees
-    // whose owner opted in). The query must filter on discoverable == true.
-    match /{path=**}/people/{personId} {
-      allow read: if signedIn() && resource.data.discoverable == true;
     }
 
     // Lets the app list "trees I belong to" with a collection-group query on
@@ -178,10 +163,9 @@ service cloud.firestore {
         && request.resource.data.fromTreeId != request.resource.data.toTreeId
         && str(request.resource.data.fromName, 0, 210) && str(request.resource.data.toName, 0, 210)
         && exists(/databases/$(database)/documents/trees/$(request.resource.data.fromTreeId)/people/$(request.resource.data.fromPersonId))
-        // The other record must be one you can see: in a tree you belong
-        // to, or a discoverable record found by search.
-        && (isMember(request.resource.data.toTreeId)
-            || get(/databases/$(database)/documents/trees/$(request.resource.data.toTreeId)/people/$(request.resource.data.toPersonId)).data.discoverable == true);
+        // You can only link to a record in another tree you belong to.
+        && isMember(request.resource.data.toTreeId)
+        && exists(/databases/$(database)/documents/trees/$(request.resource.data.toTreeId)/people/$(request.resource.data.toPersonId));
       allow update: if canEdit(resource.data.toTreeId)
         && resource.data.status == 'pending'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'respondedBy'])

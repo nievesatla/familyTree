@@ -1,30 +1,24 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  addPerson,
-  addRelationship,
-  claimPerson,
-  deletePerson,
-  removeLink,
-  removePhoto,
-  removeRelationship,
-  requestLink,
-  updatePerson,
-  uploadPhoto,
-} from '../data/api';
+import { fullName } from '../data/backend';
+import { api } from '../data/useFamilyData';
 import { personKey, type Person, type PersonLink, type Relationship, type Tree } from '../lib/types';
 import { PersonForm } from './PersonForm';
 
 interface Props {
   person: Person;
-  tree: Tree | undefined;
+  /** Outside your visibility window (a faded connector): name only, no editing. */
+  limited: boolean;
+  /** Editor role on this person's tree and inside your window. */
   canEdit: boolean;
   uid: string;
   /** Everyone in this person's tree, and that tree's relationships. */
   treePeople: Person[];
   treeRelationships: Relationship[];
+  /** Whether a "treeId/personId" is inside your visibility window. */
+  isVisible: (key: string) => boolean;
   /** People in your other trees, offered as "same person" link targets. */
-  otherTreePeople: Person[];
+  linkCandidates: Person[];
   trees: Tree[];
   links: PersonLink[];
   kinshipLabel?: string;
@@ -34,10 +28,8 @@ interface Props {
 
 type AddKind = 'parent' | 'child' | 'partner';
 
-const fullName = (p: Person) => `${p.firstName} ${p.lastName}`.trim();
-
 export function PersonPanel(props: Props) {
-  const { person, tree, canEdit, uid, treePeople, treeRelationships, otherTreePeople, trees, links } = props;
+  const { person, canEdit, uid, treePeople, treeRelationships, isVisible, linkCandidates, trees, links } = props;
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState<AddKind | null>(null);
   const [existingId, setExistingId] = useState('');
@@ -45,24 +37,42 @@ export function PersonPanel(props: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const byId = useMemo(() => new Map(treePeople.map((p) => [p.id, p])), [treePeople]);
+  // Only people inside your window are listed anywhere in the panel.
+  const visibleInTree = useMemo(
+    () => new Map(treePeople.filter((p) => isVisible(personKey(p.treeId, p.id))).map((p) => [p.id, p])),
+    [treePeople, isVisible],
+  );
   const treeName = (id: string) => trees.find((t) => t.id === id)?.name ?? 'another tree';
-  const discoverable = tree?.discoverable ?? false;
 
   const rels = useMemo(() => {
     const parents: [Relationship, Person][] = [];
     const children: [Relationship, Person][] = [];
     const partners: [Relationship, Person][] = [];
     for (const r of treeRelationships) {
-      if (r.type === 'parent' && r.toId === person.id && byId.has(r.fromId)) parents.push([r, byId.get(r.fromId)!]);
-      if (r.type === 'parent' && r.fromId === person.id && byId.has(r.toId)) children.push([r, byId.get(r.toId)!]);
+      if (r.type === 'parent' && r.toId === person.id && visibleInTree.has(r.fromId)) parents.push([r, visibleInTree.get(r.fromId)!]);
+      if (r.type === 'parent' && r.fromId === person.id && visibleInTree.has(r.toId)) children.push([r, visibleInTree.get(r.toId)!]);
       if (r.type === 'partner' && (r.fromId === person.id || r.toId === person.id)) {
-        const other = byId.get(r.fromId === person.id ? r.toId : r.fromId);
+        const other = visibleInTree.get(r.fromId === person.id ? r.toId : r.fromId);
         if (other) partners.push([r, other]);
       }
     }
     return { parents, children, partners };
-  }, [treeRelationships, person.id, byId]);
+  }, [treeRelationships, person.id, visibleInTree]);
+
+  if (props.limited) {
+    return (
+      <aside className="panel">
+        <button className="close" onClick={props.onClose} aria-label="Close">
+          ✕
+        </button>
+        <h3>{fullName(person)}</h3>
+        <p className="muted">
+          Outside what you can see. Shown only so the family lines connect, so their details and relatives are hidden and
+          they can't be edited from your view.
+        </p>
+      </aside>
+    );
+  }
 
   const myLinks = links.filter(
     (l) =>
@@ -84,15 +94,15 @@ export function PersonPanel(props: Props) {
   };
 
   const relate = (kind: AddKind, otherId: string) => {
-    if (kind === 'parent') return addRelationship(person.treeId, 'parent', otherId, person.id, uid);
-    if (kind === 'child') return addRelationship(person.treeId, 'parent', person.id, otherId, uid);
-    return addRelationship(person.treeId, 'partner', person.id, otherId, uid);
+    if (kind === 'parent') return api.addRelationship(person.treeId, 'parent', otherId, person.id, uid);
+    if (kind === 'child') return api.addRelationship(person.treeId, 'parent', person.id, otherId, uid);
+    return api.addRelationship(person.treeId, 'partner', person.id, otherId, uid);
   };
 
   const relList = (title: string, list: [Relationship, Person][]) => (
     <div className="rel-list">
       <h4>{title}</h4>
-      {list.length === 0 ? <p className="muted">None yet</p> : null}
+      {list.length === 0 ? <p className="muted">None you can see</p> : null}
       <ul>
         {list.map(([r, p]) => (
           <li key={r.id}>
@@ -100,7 +110,7 @@ export function PersonPanel(props: Props) {
               {fullName(p)}
             </button>
             {canEdit ? (
-              <button className="small" title="Remove this relationship" disabled={busy} onClick={() => act(() => removeRelationship(person.treeId, r.id))}>
+              <button className="small" title="Remove this relationship" disabled={busy} onClick={() => act(() => api.removeRelationship(person.treeId, r.id))}>
                 ✕
               </button>
             ) : null}
@@ -110,7 +120,7 @@ export function PersonPanel(props: Props) {
     </div>
   );
 
-  const candidates = treePeople.filter((p) => p.id !== person.id);
+  const candidates = [...visibleInTree.values()].filter((p) => p.id !== person.id);
 
   return (
     <aside className="panel">
@@ -124,7 +134,7 @@ export function PersonPanel(props: Props) {
           submitLabel="Save"
           onCancel={() => setEditing(false)}
           onSubmit={async (input) => {
-            await updatePerson(person.treeId, person.id, input, discoverable);
+            await api.updatePerson(person.treeId, person.id, input);
             setEditing(false);
           }}
         />
@@ -137,7 +147,7 @@ export function PersonPanel(props: Props) {
             <p>{person.isLiving ? 'Living' : 'Deceased'}</p>
             {person.livedIn ? <p>Lived in {person.livedIn}</p> : null}
             <p className="muted">
-              In <Link to={`/tree/${person.treeId}`}>{treeName(person.treeId)}</Link>
+              In {treeName(person.treeId)}
               {person.linkedUid ? ' · has an account' : ''}
             </p>
           </div>
@@ -155,18 +165,18 @@ export function PersonPanel(props: Props) {
               hidden
               onChange={(e) => {
                 const file = e.target.files?.[0];
-                if (file) act(() => uploadPhoto(person.treeId, person.id, file));
+                if (file) act(() => api.uploadPhoto(person.treeId, person.id, file));
                 e.target.value = '';
               }}
             />
           </label>
           {person.photoUrl ? (
-            <button disabled={busy} onClick={() => act(() => removePhoto(person))}>
+            <button disabled={busy} onClick={() => act(() => api.removePhoto(person))}>
               Remove photo
             </button>
           ) : null}
           {!treeHasMe && !person.linkedUid ? (
-            <button disabled={busy} onClick={() => act(() => claimPerson(person.treeId, person.id, uid))}>
+            <button disabled={busy} onClick={() => act(() => api.claimPerson(person.treeId, person.id, uid))}>
               This is me
             </button>
           ) : null}
@@ -175,7 +185,12 @@ export function PersonPanel(props: Props) {
               className="danger"
               disabled={busy}
               onClick={() => {
-                if (confirm(`Remove ${fullName(person)} and their relationships from this tree?`)) act(() => deletePerson(person));
+                if (confirm(`Remove ${fullName(person)} and their relationships from ${treeName(person.treeId)}?`)) {
+                  act(async () => {
+                    await api.deletePerson(person);
+                    props.onClose();
+                  });
+                }
               }}
             >
               Delete
@@ -183,6 +198,7 @@ export function PersonPanel(props: Props) {
           ) : null}
         </div>
       ) : null}
+      {!canEdit ? <p className="muted">You can view this person but not edit them.</p> : null}
 
       {relList('Parents', rels.parents)}
       {relList('Partners', rels.partners)}
@@ -203,7 +219,7 @@ export function PersonPanel(props: Props) {
               {candidates.length ? (
                 <div className="row">
                   <select value={existingId} onChange={(e) => setExistingId(e.target.value)}>
-                    <option value="">Pick someone already in this tree…</option>
+                    <option value="">Pick someone already in the family…</option>
                     {candidates.map((p) => (
                       <option key={p.id} value={p.id}>
                         {fullName(p)}
@@ -230,7 +246,7 @@ export function PersonPanel(props: Props) {
                 submitLabel={`Add ${adding}`}
                 onCancel={() => setAdding(null)}
                 onSubmit={async (input) => {
-                  const id = await addPerson(person.treeId, input, uid, discoverable);
+                  const id = await api.addPerson(person.treeId, input, uid);
                   await relate(adding, id);
                   setAdding(null);
                 }}
@@ -246,13 +262,12 @@ export function PersonPanel(props: Props) {
         <ul>
           {myLinks.map((l) => {
             const outgoing = l.fromTreeId === person.treeId && l.fromPersonId === person.id;
-            const otherTree = outgoing ? l.toTreeId : l.fromTreeId;
-            const otherName = outgoing ? l.toName : l.fromName;
             return (
               <li key={l.id}>
-                {otherName} in {treeName(otherTree)} · <span className={`status ${l.status}`}>{l.status}</span>
+                {outgoing ? l.toName : l.fromName} in {treeName(outgoing ? l.toTreeId : l.fromTreeId)} ·{' '}
+                <span className={`status ${l.status}`}>{l.status}</span>
                 {canEdit ? (
-                  <button className="small" disabled={busy} onClick={() => act(() => removeLink(l.id))} title="Remove link">
+                  <button className="small" disabled={busy} onClick={() => act(() => api.removeLink(l.id))} title="Remove link">
                     ✕
                   </button>
                 ) : null}
@@ -260,11 +275,11 @@ export function PersonPanel(props: Props) {
             );
           })}
         </ul>
-        {canEdit && otherTreePeople.length ? (
+        {canEdit && linkCandidates.length ? (
           <div className="row">
             <select value={linkTarget} onChange={(e) => setLinkTarget(e.target.value)}>
-              <option value="">Link to someone in your other trees…</option>
-              {otherTreePeople.map((p) => (
+              <option value="">Link to the same person in another of your trees…</option>
+              {linkCandidates.map((p) => (
                 <option key={personKey(p.treeId, p.id)} value={personKey(p.treeId, p.id)}>
                   {fullName(p)} ({treeName(p.treeId)})
                 </option>
@@ -274,8 +289,8 @@ export function PersonPanel(props: Props) {
               disabled={!linkTarget || busy}
               onClick={() =>
                 act(async () => {
-                  const target = otherTreePeople.find((p) => personKey(p.treeId, p.id) === linkTarget);
-                  if (target) await requestLink(person, target, uid);
+                  const target = linkCandidates.find((p) => personKey(p.treeId, p.id) === linkTarget);
+                  if (target) await api.requestLink(person, target, uid);
                   setLinkTarget('');
                 })
               }
@@ -286,7 +301,7 @@ export function PersonPanel(props: Props) {
         ) : null}
         {canEdit ? (
           <p className="muted">
-            Or <Link to={`/search?link=${person.treeId}/${person.id}`}>look them up</Link> in other families' trees.
+            Linking needs an editor of the other tree to accept it on <Link to="/links">Link requests</Link>.
           </p>
         ) : null}
       </div>

@@ -4,9 +4,7 @@ import { Shell } from './components/Shell';
 import { FamilyView } from './pages/FamilyView';
 import { Join } from './pages/Join';
 import { Links } from './pages/Links';
-import { Search } from './pages/Search';
 import { SignIn } from './pages/SignIn';
-import { TreeEditor } from './pages/TreeEditor';
 import { TreeSettings } from './pages/TreeSettings';
 import { TreesPage } from './pages/TreesPage';
 
@@ -22,10 +20,8 @@ export function App() {
         <Routes>
           <Route path="/" element={<FamilyView />} />
           <Route path="/trees" element={<TreesPage />} />
-          <Route path="/tree/:treeId" element={<TreeEditor />} />
-          <Route path="/tree/:treeId/settings" element={<TreeSettings />} />
+          <Route path="/tree/:treeId" element={<TreeSettings />} />
           <Route path="/join/:inviteId" element={<Join />} />
-          <Route path="/search" element={<Search />} />
           <Route path="/links" element={<Links />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

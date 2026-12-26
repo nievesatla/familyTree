@@ -36,8 +36,6 @@ const person = (treeId: string, uid: string, extra: Record<string, unknown> = {}
   lastName: 'Nieves',
   livedIn: 'Ponce',
   isLiving: true,
-  discoverable: false,
-  searchTokens: ['an', 'ana'],
   photoUrl: null,
   photoPath: null,
   linkedUid: null,
@@ -47,10 +45,10 @@ const person = (treeId: string, uid: string, extra: Record<string, unknown> = {}
   ...extra,
 });
 
-async function createTree(uid: string, treeId = 't1', discoverable = false) {
+async function createTree(uid: string, treeId = 't1') {
   const d = db(uid);
   const batch = writeBatch(d);
-  batch.set(doc(d, 'trees', treeId), { name: 'Nieves family', ownerId: uid, discoverable, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+  batch.set(doc(d, 'trees', treeId), { name: 'Nieves family', ownerId: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
   batch.set(doc(d, 'trees', treeId, 'members', uid), { uid, treeId, role: 'owner', displayName: uid, joinedAt: serverTimestamp(), inviteId: null });
   await batch.commit();
 }
@@ -67,7 +65,7 @@ describe('trees and members', () => {
   });
 
   it('refuses a tree without the owner membership', async () => {
-    await assertFails(setDoc(doc(db('alex'), 'trees', 't1'), { name: 'x', ownerId: 'alex', discoverable: false }));
+    await assertFails(setDoc(doc(db('alex'), 'trees', 't1'), { name: 'x', ownerId: 'alex' }));
   });
 
   it('refuses making yourself owner of someone else\'s tree', async () => {
@@ -142,6 +140,14 @@ describe('invites', () => {
   });
 });
 
+describe('no search across trees', () => {
+  it('refuses reading people across all trees', async () => {
+    await createTree('alex');
+    await setDoc(doc(db('alex'), 'trees', 't1', 'people', 'p1'), person('t1', 'alex', { isLiving: false }));
+    await assertFails(getDocs(query(collectionGroup(db('eve'), 'people'), where('lastName', '==', 'Nieves'))));
+  });
+});
+
 describe('people', () => {
   beforeEach(() => createTree('alex'));
 
@@ -158,39 +164,11 @@ describe('people', () => {
     await assertFails(setDoc(doc(db('alex'), 'trees', 't1', 'people', 'p1'), person('t1', 'alex', { firstName: '' })));
   });
 
-  it('never lets a living person be discoverable', async () => {
-    await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'trees', 't1'), { discoverable: true }));
-    await assertFails(setDoc(doc(db('alex'), 'trees', 't1', 'people', 'p1'), person('t1', 'alex', { discoverable: true })));
-    await assertSucceeds(
-      setDoc(doc(db('alex'), 'trees', 't1', 'people', 'p2'), person('t1', 'alex', { discoverable: true, isLiving: false })),
-    );
-  });
-
   it('does not let you mark a record as someone else', async () => {
     await assertFails(setDoc(doc(db('alex'), 'trees', 't1', 'people', 'p1'), person('t1', 'alex', { linkedUid: 'mom' })));
     await assertSucceeds(setDoc(doc(db('alex'), 'trees', 't1', 'people', 'p2'), person('t1', 'alex', { linkedUid: 'alex' })));
   });
 
-  it('turns on discoverable for a tree and its deceased people in one batch', async () => {
-    await setDoc(doc(db('alex'), 'trees', 't1', 'people', 'p1'), person('t1', 'alex', { isLiving: false }));
-    const d = db('alex');
-    const batch = writeBatch(d);
-    batch.update(doc(d, 'trees', 't1'), { discoverable: true, updatedAt: serverTimestamp() });
-    batch.update(doc(d, 'trees', 't1', 'people', 'p1'), { discoverable: true });
-    await assertSucceeds(batch.commit());
-  });
-
-  it('lets anyone signed in search discoverable people, and nothing else', async () => {
-    await env.withSecurityRulesDisabled(async (ctx) => {
-      const f = ctx.firestore();
-      await setDoc(doc(f, 'trees', 't1'), { name: 'x', ownerId: 'alex', discoverable: true });
-      await setDoc(doc(f, 'trees', 't1', 'people', 'p1'), person('t1', 'alex', { isLiving: false, discoverable: true }));
-      await setDoc(doc(f, 'trees', 't1', 'people', 'p2'), person('t1', 'alex'));
-    });
-    const q = query(collectionGroup(db('eve'), 'people'), where('discoverable', '==', true), where('searchTokens', 'array-contains', 'ana'));
-    await assertSucceeds(getDocs(q));
-    await assertFails(getDocs(query(collectionGroup(db('eve'), 'people'), where('searchTokens', 'array-contains', 'ana'))));
-  });
 });
 
 describe('relationships', () => {
@@ -230,15 +208,12 @@ describe('person links', () => {
     status: 'pending', requestedBy: 'alex', respondedBy: null,
   };
 
-  it('refuses linking to a record you cannot see', async () => {
+  it('refuses linking to a tree you do not belong to', async () => {
     await assertFails(setDoc(doc(db('alex'), 'personLinks', 'l1'), { ...link, createdAt: serverTimestamp() }));
   });
 
-  it('allows linking to a discoverable record, and the other side accepts', async () => {
-    await env.withSecurityRulesDisabled(async (ctx) => {
-      await updateDoc(doc(ctx.firestore(), 'trees', 'B'), { discoverable: true });
-      await updateDoc(doc(ctx.firestore(), 'trees', 'B', 'people', 'gma2'), { discoverable: true });
-    });
+  it('allows linking to a tree you belong to, and an editor there accepts', async () => {
+    await seedMember('B', 'alex', 'viewer');
     await assertSucceeds(setDoc(doc(db('alex'), 'personLinks', 'l1'), { ...link, createdAt: serverTimestamp() }));
     // The requester can't accept their own request.
     await assertFails(updateDoc(doc(db('alex'), 'personLinks', 'l1'), { status: 'accepted', respondedBy: 'alex' }));

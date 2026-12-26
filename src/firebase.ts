@@ -19,12 +19,19 @@ const useEmulators = env.VITE_USE_EMULATORS === 'true';
 /** False until the VITE_FIREBASE_* values are filled in (see README). */
 export const isConfigured = useEmulators || Boolean(config.apiKey && config.projectId && config.appId);
 
+/**
+ * Test mode: no sign-in and no Firebase. A sample family and demo users are
+ * kept in this browser's local storage. On when VITE_TEST_MODE=true, or
+ * automatically when no Firebase settings are present.
+ */
+export const isTestMode = env.VITE_TEST_MODE === 'true' || !isConfigured;
+
 let app: FirebaseApp | undefined;
 let auth: Auth | undefined;
 let db: Firestore | undefined;
 let storage: FirebaseStorage | undefined;
 
-if (isConfigured) {
+if (!isTestMode) {
   app = initializeApp(
     useEmulators
       ? { apiKey: 'demo-key', projectId: config.projectId || 'demo-familytree', authDomain: 'localhost', storageBucket: config.storageBucket || 'demo-familytree.appspot.com' }

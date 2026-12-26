@@ -1,14 +1,5 @@
 {
-  "indexes": [
-    {
-      "collectionGroup": "people",
-      "queryScope": "COLLECTION_GROUP",
-      "fields": [
-        { "fieldPath": "discoverable", "order": "ASCENDING" },
-        { "fieldPath": "searchTokens", "arrayConfig": "CONTAINS" }
-      ]
-    }
-  ],
+  "indexes": [],
   "fieldOverrides": [
     {
       "collectionGroup": "members",

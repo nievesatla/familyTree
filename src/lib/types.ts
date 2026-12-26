@@ -3,6 +3,13 @@
 
 export type Role = 'owner' | 'editor' | 'viewer';
 
+/** The signed-in person, from Firebase Auth or the test-mode demo users. */
+export interface AppUser {
+  uid: string;
+  displayName: string | null;
+  photoURL: string | null;
+}
+
 export interface UserProfile {
   uid: string;
   displayName: string;
@@ -16,8 +23,6 @@ export interface Tree {
   id: string;
   name: string;
   ownerId: string;
-  /** When true, deceased people in this tree show up in other users' searches. */
-  discoverable: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -43,8 +48,6 @@ export interface Person {
   photoPath: string | null;
   /** Set when this person is a signed-in user ("this is me"). */
   linkedUid: string | null;
-  discoverable: boolean;
-  searchTokens: string[];
   createdBy: string;
   createdAt?: unknown;
   updatedAt?: unknown;
@@ -75,8 +78,7 @@ export interface Invite {
   role: Exclude<Role, 'owner'>;
   createdBy: string;
   createdAt?: unknown;
-  /** Firestore Timestamp. */
-  expiresAt: { toMillis(): number };
+  expiresAtMs: number;
 }
 
 export type LinkStatus = 'pending' | 'accepted' | 'declined';

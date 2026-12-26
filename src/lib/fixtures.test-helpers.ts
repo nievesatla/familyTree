@@ -15,8 +15,6 @@ export function family(treeId = 't1') {
       photoUrl: null,
       photoPath: null,
       linkedUid: null,
-      discoverable: false,
-      searchTokens: [],
       createdBy: 'u',
       ...extra,
     });

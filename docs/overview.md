@@ -7,7 +7,7 @@ A plain overview to share with anyone helping shape the requirements. Copy every
 Hey, here's what I'm building with the family tree app, so we can line up on requirements.
 
 **The goal**
-A web app where anyone can sign in, build their family tree, and connect it with the trees their relatives are building. Over time the separate trees join into one bigger picture of the family, while each person only sees the part of it that's close to them.
+A web app where anyone can sign in, build their family tree, and connect it with the trees their relatives are building. Connected trees become one family, and everyone sees the part of that family that's close to them, under one set of visibility rules.
 
 **What it should feel like**
 You sign in with Google or Apple and you're already in your tree as "you". You add your parents, siblings, grandparents and so on, and the tree draws itself as you go. You can drag the tree around and zoom in and out, like a map. You can invite relatives to help fill it in, and when your cousin has already built their side of the family, you link the two trees at the person you share instead of typing everyone in twice.
@@ -17,17 +17,19 @@ You sign in with Google or Apple and you're already in your tree as "you". You a
 2. For each person: first and last name, an optional photo, generally where they lived, and whether they are living or deceased.
 3. Relationships: parents, children and partners. Siblings and cousins are worked out from those, so nobody has to enter them.
 4. An interactive tree view you can drag, zoom and click on. Clicking a person opens their details, their relatives and buttons to add a new relative.
-5. Contributors: the tree owner makes an invite link. Editors can add and change people, viewers can only look. The owner can change roles or remove people.
-6. Look up: search by name across your own trees, and across other families' trees that their owners have made findable. Only deceased people show up in those searches. Living people never do.
-7. Linking trees: if the same person is in your tree and someone else's, you send a link request. Once an editor of the other tree accepts, both trees join at that person.
+5. Contributors: a tree owner makes an invite link. Editors add and change people directly, with no approval step. Viewers can only look.
+6. Linking trees: if the same person is in two trees, an editor sends a link request and an editor of the other tree accepts. The trees are then joined for data, and the same visibility rules cover the joined family.
+7. A test mode with no sign-in: a sample family kept in the browser, with a few demo people you can switch between to see each person's view.
+There is no search in this version.
 
 **Who you can see**
-The main "My family" view is centered on you and follows these rules:
+One set of rules, applied to everyone, centered on you:
 1. Blood relatives up to your third cousins (people who share your great-great-grandparents), within three generations above or below you.
-2. In-laws (your partner's relatives) up to their second cousins, but only in your own generation, so your partner's siblings and cousins.
+2. In-laws (your partner's relatives): your partner's parents and grandparents, and their relatives up to second cousins in your own generation (siblings and cousins).
 3. Your partner, and the partners of your blood relatives (like an aunt's husband), so children connect to both parents.
-4. A few ancestors outside that window still appear as faded, name-only boxes when they are needed to connect people you can see. For example, the great-great-grandparents you share with a third cousin.
-When you open one specific tree to edit it, you see everyone in that tree.
+4. People outside the window are not shown. The one exception is a faded, name-only box when someone outside the window is needed to draw the line to someone inside it, for example the great-great-grandparents you share with a third cousin.
+5. You can only edit people inside your window, and only in trees where you're an editor.
+6. Trees that aren't connected can't see each other at all.
 
 **How it's built**
 1. The website is a React app hosted for free on GitHub Pages.
@@ -36,16 +38,12 @@ When you open one specific tree to edit it, you see everyone in that tree.
 4. The family math (who is a second cousin once removed, who falls inside your window) is its own tested piece of code, separate from the screens.
 
 **What's not done yet**
-1. The "who you can see" rules run in the app today, not in the database. Anyone in a tree can technically read all of that tree's records. Enforcing the window on the server needs a small background job (a Cloud Function), which needs Firebase's pay-as-you-go plan.
-2. Linked trees only join up in your view if you are a member of both trees. Seeing into a linked tree you are not a member of needs that same server piece.
-3. Photo storage also needs Firebase's pay-as-you-go plan. The free allowance covers a family-sized app, but a card has to be on file.
-4. No birth or death dates, no notifications, no merging of duplicate people, no deleting whole trees yet.
+1. The visibility window is applied by the app. The database still lets any member of a tree read that whole tree. Making the database enforce the window needs a small background job (a Cloud Function), which needs Firebase's pay-as-you-go plan.
+2. For the same reason, a linked tree only shows up in your view if you're a member of it, for example through an invite.
+3. Photo storage needs Firebase's pay-as-you-go plan. The free allowance covers a family-sized app, but a card has to be on file.
+4. No search, birth or death dates, notifications, merging of duplicate people, or deleting whole trees yet.
 
 **Open questions**
-1. Should your partner's parents and grandparents show as full people? As written, the in-law rule only covers your own generation, so they appear as faded connectors.
-2. Should the great-great-grandparents you share with third cousins be fully visible, or stay as faded connectors outside the three-generation window?
-3. Should the visibility rules apply to people you added to your own tree yourself, or only to what you see through linked trees?
-4. When two trees link, should each side see the other's whole tree, or only through the cousin window?
-5. Should editors change anything directly, or should some changes be suggestions the owner approves?
-6. Who can find living people, if anyone? Right now nobody can through search.
-7. Should look-up search all users' trees, or only trees that opted in, as now?
+1. Should your partner's aunts and uncles show? Right now they're faded connectors, because the in-law rule covers your generation plus your partner's parents and grandparents.
+2. Should the faded connector boxes show a name at all, or be blank shapes?
+3. Should joining a linked tree need an invite, or should accepting a link be enough to see into it once the server-side rules exist?

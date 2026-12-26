@@ -4,15 +4,22 @@ Web app to build your family tree, invite relatives to contribute, and link your
 
 For a plain-language overview of the goals and the first version, see [docs/overview.md](docs/overview.md).
 
-## Run it locally
+## Try it now (test mode, no sign-in)
 
 ```sh
 npm install
-cp .env.example .env.local   # fill in your Firebase web config (see below)
 npm run dev
 ```
 
-Without a Firebase project you can run against the local emulators (needs Java 21+):
+Open the address it prints (http://localhost:5173/familytree/). With no Firebase settings the app runs in **test mode**: no sign-in, a sample family stored in your browser, and a "Viewing as" picker in the yellow bar to switch between demo people (Jordan, his partner Maya, and his third cousin Nora) and see each person's view. "Reset sample data" puts the sample family back.
+
+The GitHub Pages build also runs in test mode until the Firebase variables below are set.
+
+## Run it with real sign-in
+
+Fill in `.env.local` from `.env.example` with your Firebase web config, then `npm run dev`. Test mode turns off by itself once the values are present (or force it with `VITE_TEST_MODE=true`).
+
+Without a Firebase project you can also run against the local emulators (needs Java 21+):
 
 ```sh
 npm run emulators            # in one terminal
@@ -22,12 +29,12 @@ VITE_USE_EMULATORS=true npm run dev
 ## Tests
 
 ```sh
-npm test                     # family logic: kinship, visibility window, layout, search
+npm test                     # family logic, test-mode data, and a whole-app smoke test
 npm run test:rules           # Firestore security rules, in the emulator (Java 21+)
 npm run build                # typecheck and production build
 ```
 
-## One-time setup (only the project owner can do these)
+## Turning on real sign-in (one-time setup, only the project owner can do these)
 
 1. **Create a Firebase project** at https://console.firebase.google.com and add a Web app. Copy its config values into `.env.local` (local) and into the repo's Actions variables (for the deployed site): Settings > Secrets and variables > Actions > Variables, names `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`.
 2. **Firestore:** Build > Firestore Database > Create database (production mode).
@@ -48,8 +55,8 @@ npm run build                # typecheck and production build
 
 ## How it's put together
 
-- `src/lib/` is the pure, tested logic: `graph.ts` merges trees into one family graph (linked records and your own records become one person), `kinship.ts` works out who you can see and what they are to you, `layout.ts` places people in generation rows, `search.ts` builds name search tokens.
-- `src/data/` is every Firestore read and write (`api.ts`, `hooks.ts`).
+- `src/lib/` is the pure, tested logic: `graph.ts` merges trees into one family graph (linked records and your own records become one person), `kinship.ts` works out who you can see and what they are to you, `layout.ts` places people in generation rows.
+- `src/data/` holds the two backends behind one interface (`backend.ts`): Firestore (`firestoreBackend.ts`, `hooks.ts`) and test mode (`localBackend.ts`, with the sample family).
 - `src/components/TreeCanvas.tsx` is the draggable, zoomable SVG tree.
 - `firestore.rules` and `storage.rules` enforce membership and roles; `rules-tests/` checks them.
 
@@ -57,21 +64,22 @@ npm run build                # typecheck and production build
 
 ```
 users/{uid}                         profile, home tree, your person record
-trees/{treeId}                      name, ownerId, discoverable
+trees/{treeId}                      name, ownerId
 trees/{treeId}/members/{uid}        role: owner | editor | viewer
-trees/{treeId}/people/{personId}    firstName, lastName, livedIn, isLiving, photoUrl, linkedUid, searchTokens
+trees/{treeId}/people/{personId}    firstName, lastName, livedIn, isLiving, photoUrl, linkedUid
 trees/{treeId}/relationships/{id}   type: parent (fromId is parent of toId) | partner
 invites/{inviteId}                  treeId, role, expiresAt (the random id is the secret)
 personLinks/{id}                    "same person" link between two trees: pending | accepted | declined
 ```
 
-### Visibility rules (from the "My family" view)
+### Visibility rules
 
-Counted from you, through common ancestors:
+One set of rules for everyone, counted from you through common ancestors. They decide what you see and which people you can edit (editing also needs an editor role on that person's tree):
 
 - Blood relatives up to third cousins (common ancestor up to 4 levels up), within 3 generations above or below you.
-- In-laws (your partner's blood relatives) up to second cousins, your generation only.
+- In-laws: your partner's parents and grandparents, and your partner's blood relatives up to second cousins in your generation.
 - Your partner(s), and partners of visible blood relatives.
-- Ancestors outside the window that connect visible people show as faded name-only "connectors".
+- Ancestors outside the window that connect visible people show as faded name-only "connectors" that can't be opened or edited.
+- Trees that aren't linked can't see each other. Linked trees are one family under the same rules.
 
-The numbers live in `DEFAULT_RULES` in `src/lib/kinship.ts`. These rules are applied in the app; the database only enforces tree membership for now (see docs/overview.md).
+The numbers live in `DEFAULT_RULES` in `src/lib/kinship.ts`. These rules are applied in the app; the database only enforces tree membership and roles for now (see docs/overview.md).

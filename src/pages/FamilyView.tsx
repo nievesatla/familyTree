@@ -1,5 +1,4 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useMemo, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { PersonPanel } from '../components/PersonPanel';
 import { TreeCanvas } from '../components/TreeCanvas';
@@ -12,7 +11,8 @@ import { personKey } from '../lib/types';
 /**
  * "My family": everyone across the trees you belong to, merged where people
  * are linked, then cut down to what the visibility rules let you see from
- * where you stand in the family.
+ * where you stand in the family. This is the only view of people, so the
+ * same rules decide what you see and what you can edit.
  */
 export function FamilyView() {
   const { user, profile } = useAuth();
@@ -39,45 +39,59 @@ export function FamilyView() {
     return layoutFamily(graph, gens, dimmed);
   }, [graph, visible]);
 
+  const isVisible = useCallback(
+    (key: string) => {
+      const id = graph.canonical(key);
+      const v = id ? visible.get(id) : undefined;
+      return !!v && v.kind !== 'connector';
+    },
+    [graph, visible],
+  );
+
   if (data.loading) return <p className="pad">Loading your family…</p>;
   if (data.error) return <p className="pad error">{data.error.message}</p>;
   if (!selfId) {
     return (
       <p className="pad">
-        None of your trees has a person marked as you yet. Open a tree, select yourself and choose "This is me".{' '}
-        <Link to="/trees">Your trees</Link>
+        None of your trees has a person marked as you yet. Ask whoever invited you to add you, or open the invite again and
+        pick yourself.
       </p>
     );
   }
 
-  const node = selected ? graph.nodes.get(selected) : undefined;
-  const person = node?.primary;
+  const info = selected ? visible.get(selected) : undefined;
+  const person = selected ? graph.nodes.get(selected)?.primary : undefined;
+  const limited = info?.kind === 'connector';
+  // People in your trees who aren't already part of this person's family,
+  // offered by name only, so two trees can be joined.
+  const linkCandidates = person
+    ? data.people.filter((p) => p.treeId !== person.treeId && graph.canonical(personKey(p.treeId, p.id)) !== selected)
+    : [];
 
   return (
     <div className="workspace">
       <div className="toolbar">
         <span>
-          Showing {visible.size} of {graph.nodes.size} people from your trees. You see blood relatives up to third
-          cousins within three generations, and in-laws up to second cousins in your generation.
+          You can see {visible.size - [...visible.values()].filter((v) => v.kind === 'connector').length} people: blood
+          relatives up to third cousins within three generations, and in-laws up to second cousins in your generation plus
+          your partner's parents and grandparents. Drag to move around, scroll or pinch to zoom.
         </span>
-        <Link to={`/tree/${profile?.homeTreeId ?? ''}`} className="button">
-          Edit my tree
-        </Link>
       </div>
       <TreeCanvas graph={graph} layout={layout} visible={visible} selectedId={selected} focusId={selfId} onSelect={setSelected} />
-      {person && user ? (
+      {person && info && user ? (
         <PersonPanel
           key={selected}
           person={person}
-          tree={data.trees.find((t) => t.id === person.treeId)}
-          canEdit={data.canEdit(person.treeId)}
+          limited={limited}
+          canEdit={!limited && data.hasEditorRole(person.treeId)}
           uid={user.uid}
           treePeople={data.people.filter((p) => p.treeId === person.treeId)}
           treeRelationships={data.relationships.filter((r) => r.treeId === person.treeId)}
-          otherTreePeople={data.people.filter((p) => p.treeId !== person.treeId)}
+          isVisible={isVisible}
+          linkCandidates={linkCandidates}
           trees={data.trees}
           links={data.links}
-          kinshipLabel={visible.get(selected!)?.label}
+          kinshipLabel={info.label}
           onSelect={(key) => setSelected(graph.canonical(key) ?? null)}
           onClose={() => setSelected(null)}
         />

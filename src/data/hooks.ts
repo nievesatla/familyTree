@@ -14,11 +14,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { firestore } from '../firebase';
 import type { Invite, Member, Person, PersonLink, Relationship, Tree } from '../lib/types';
 
-export interface Live<T> {
-  data: T;
-  loading: boolean;
-  error: Error | null;
-}
+import type { Live } from './backend';
+import { inviteFromDoc } from './firestoreBackend';
 
 /** Subscribe to several queries at once and concatenate their results. */
 function useQueries<T>(makeQueries: () => Query<DocumentData>[], deps: unknown[]): Live<T[]> {
@@ -109,10 +106,12 @@ export function useMembers(treeId: string | undefined): Live<Member[]> {
 }
 
 export function useInvites(treeId: string | undefined, isOwner: boolean): Live<Invite[]> {
-  return useQueries<Invite>(
+  const live = useQueries<Record<string, unknown> & { id: string }>(
     () => (treeId && isOwner ? [query(collection(db(), 'invites'), where('treeId', '==', treeId))] : []),
     [treeId, isOwner],
   );
+  const data = useMemo(() => live.data.map((d) => inviteFromDoc(d.id, d)), [live.data]);
+  return { ...live, data };
 }
 
 /** Same-person links that touch any of these trees (deduplicated). */

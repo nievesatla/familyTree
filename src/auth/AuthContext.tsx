@@ -1,18 +1,11 @@
-import {
-  GoogleAuthProvider,
-  OAuthProvider,
-  onAuthStateChanged,
-  signInWithPopup,
-  signOut as fbSignOut,
-  type User,
-} from 'firebase/auth';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { ensureUserProfile } from '../data/api';
-import { firebaseAuth } from '../firebase';
-import type { UserProfile } from '../lib/types';
+import { firestoreBackend } from '../data/firestoreBackend';
+import { useCurrentTestUser } from '../data/localBackend';
+import { firebaseAuth, isTestMode } from '../firebase';
+import type { AppUser, UserProfile } from '../lib/types';
 
 interface AuthState {
-  user: User | null;
+  user: AppUser | null;
   profile: UserProfile | null;
   loading: boolean;
   error: string | null;
@@ -23,28 +16,32 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+/** Real sign-in with Firebase Auth (Google and Apple). */
+function FirebaseAuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<AppUser | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(
-    () =>
-      onAuthStateChanged(firebaseAuth(), async (u) => {
-        setUser(u);
+  useEffect(() => {
+    let unsub = () => {};
+    import('firebase/auth').then(({ onAuthStateChanged }) => {
+      unsub = onAuthStateChanged(firebaseAuth(), async (u) => {
+        const appUser = u ? { uid: u.uid, displayName: u.displayName, photoURL: u.photoURL } : null;
+        setUser(appUser);
         setProfile(null);
-        if (u) {
+        if (appUser) {
           try {
-            setProfile(await ensureUserProfile(u));
+            setProfile(await firestoreBackend.ensureUserProfile(appUser));
           } catch (e) {
             setError(e instanceof Error ? e.message : String(e));
           }
         }
         setLoading(false);
-      }),
-    [],
-  );
+      });
+    });
+    return () => unsub();
+  }, []);
 
   const run = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -62,18 +59,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     profile,
     loading,
     error,
-    signInWithGoogle: () => run(() => signInWithPopup(firebaseAuth(), new GoogleAuthProvider())),
+    signInWithGoogle: () =>
+      run(async () => {
+        const { GoogleAuthProvider, signInWithPopup } = await import('firebase/auth');
+        await signInWithPopup(firebaseAuth(), new GoogleAuthProvider());
+      }),
     signInWithApple: () =>
-      run(() => {
+      run(async () => {
+        const { OAuthProvider, signInWithPopup } = await import('firebase/auth');
         const provider = new OAuthProvider('apple.com');
         provider.addScope('email');
         provider.addScope('name');
-        return signInWithPopup(firebaseAuth(), provider);
+        await signInWithPopup(firebaseAuth(), provider);
       }),
-    signOut: () => run(() => fbSignOut(firebaseAuth())),
+    signOut: () =>
+      run(async () => {
+        const { signOut } = await import('firebase/auth');
+        await signOut(firebaseAuth());
+      }),
   };
-
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+/** Test mode: no sign-in. You are whichever demo user is picked in the top bar. */
+function TestAuthProvider({ children }: { children: ReactNode }) {
+  const { user, profile } = useCurrentTestUser();
+  const noop = async () => {};
+  const value: AuthState = {
+    user,
+    profile,
+    loading: false,
+    error: null,
+    signInWithGoogle: noop,
+    signInWithApple: noop,
+    signOut: noop,
+  };
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  return isTestMode ? <TestAuthProvider>{children}</TestAuthProvider> : <FirebaseAuthProvider>{children}</FirebaseAuthProvider>;
 }
 
 export function useAuth(): AuthState {
