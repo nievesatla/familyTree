@@ -1,2 +1,77 @@
 # familyTree
-Web app to see your own family tree
+
+Web app to build your family tree, invite relatives to contribute, and link your tree with theirs. React + Vite on GitHub Pages, Firebase for sign-in (Google, Apple), data (Firestore) and photos (Storage).
+
+For a plain-language overview of the goals and the first version, see [docs/overview.md](docs/overview.md).
+
+## Run it locally
+
+```sh
+npm install
+cp .env.example .env.local   # fill in your Firebase web config (see below)
+npm run dev
+```
+
+Without a Firebase project you can run against the local emulators (needs Java 21+):
+
+```sh
+npm run emulators            # in one terminal
+VITE_USE_EMULATORS=true npm run dev
+```
+
+## Tests
+
+```sh
+npm test                     # family logic: kinship, visibility window, layout, search
+npm run test:rules           # Firestore security rules, in the emulator (Java 21+)
+npm run build                # typecheck and production build
+```
+
+## One-time setup (only the project owner can do these)
+
+1. **Create a Firebase project** at https://console.firebase.google.com and add a Web app. Copy its config values into `.env.local` (local) and into the repo's Actions variables (for the deployed site): Settings > Secrets and variables > Actions > Variables, names `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`.
+2. **Firestore:** Build > Firestore Database > Create database (production mode).
+3. **Storage (photos):** Build > Storage > Get started. New Storage buckets need the pay-as-you-go (Blaze) plan; the free allowance still applies.
+4. **Google sign-in:** Authentication > Sign-in method > Google > Enable.
+5. **Apple sign-in:** needs an Apple Developer account.
+   - In Apple Developer: create a Services ID (for example `com.yourname.familytree.web`), enable Sign in with Apple on it, and add the return URL that Firebase shows (`https://<project>.firebaseapp.com/__/auth/handler`) and the domain `<project>.firebaseapp.com`.
+   - Create a Sign in with Apple key and note the Key ID and your Team ID.
+   - In Firebase: Authentication > Sign-in method > Apple > Enable, then paste the Services ID, Team ID, Key ID and private key.
+6. **Authorized domains:** Authentication > Settings > Authorized domains > add `<your-github-username>.github.io`.
+7. **Deploy rules and indexes:**
+   ```sh
+   npx firebase-tools login
+   npx firebase-tools use --add          # pick your project
+   npx firebase-tools deploy --only firestore:rules,firestore:indexes,storage
+   ```
+8. **GitHub Pages:** repo Settings > Pages > Source: GitHub Actions. Pushing to `main` runs the tests and deploys to `https://<your-github-username>.github.io/familytree/`. If you use a custom domain, build with `VITE_BASE=/`.
+
+## How it's put together
+
+- `src/lib/` is the pure, tested logic: `graph.ts` merges trees into one family graph (linked records and your own records become one person), `kinship.ts` works out who you can see and what they are to you, `layout.ts` places people in generation rows, `search.ts` builds name search tokens.
+- `src/data/` is every Firestore read and write (`api.ts`, `hooks.ts`).
+- `src/components/TreeCanvas.tsx` is the draggable, zoomable SVG tree.
+- `firestore.rules` and `storage.rules` enforce membership and roles; `rules-tests/` checks them.
+
+### Data model
+
+```
+users/{uid}                         profile, home tree, your person record
+trees/{treeId}                      name, ownerId, discoverable
+trees/{treeId}/members/{uid}        role: owner | editor | viewer
+trees/{treeId}/people/{personId}    firstName, lastName, livedIn, isLiving, photoUrl, linkedUid, searchTokens
+trees/{treeId}/relationships/{id}   type: parent (fromId is parent of toId) | partner
+invites/{inviteId}                  treeId, role, expiresAt (the random id is the secret)
+personLinks/{id}                    "same person" link between two trees: pending | accepted | declined
+```
+
+### Visibility rules (from the "My family" view)
+
+Counted from you, through common ancestors:
+
+- Blood relatives up to third cousins (common ancestor up to 4 levels up), within 3 generations above or below you.
+- In-laws (your partner's blood relatives) up to second cousins, your generation only.
+- Your partner(s), and partners of visible blood relatives.
+- Ancestors outside the window that connect visible people show as faded name-only "connectors".
+
+The numbers live in `DEFAULT_RULES` in `src/lib/kinship.ts`. These rules are applied in the app; the database only enforces tree membership for now (see docs/overview.md).

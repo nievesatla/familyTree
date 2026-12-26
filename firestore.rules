@@ -1,0 +1,193 @@
+rules_version = '2';
+
+// Access model (first draft):
+//   - A tree has members: owner, editor (can add and change people), viewer.
+//   - Membership lives in trees/{treeId}/members/{uid}.
+//   - You join a tree only as its creator or with an unexpired invite.
+//   - Deceased people in trees marked "discoverable" can be found by any
+//     signed-in user (for linking trees). Living people never can.
+//   - The cousin-window visibility rule is applied in the app for now. Enforcing
+//     it here needs a Cloud Function that maintains who can see whom; see
+//     docs/overview.md, "What is not done yet".
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function memberPath(treeId) { return /databases/$(database)/documents/trees/$(treeId)/members/$(uid()); }
+    function isMember(treeId) { return signedIn() && exists(memberPath(treeId)); }
+    function roleIn(treeId) { return get(memberPath(treeId)).data.role; }
+    function canEdit(treeId) { return isMember(treeId) && roleIn(treeId) in ['owner', 'editor']; }
+    function isOwner(treeId) { return isMember(treeId) && roleIn(treeId) == 'owner'; }
+    // getAfter so a batch that turns on discoverable can update people in the same commit.
+    function treeAfter(treeId) { return getAfter(/databases/$(database)/documents/trees/$(treeId)).data; }
+
+    function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function onlyKeys(keys) { return request.resource.data.keys().hasOnly(keys); }
+    function unchanged(field) {
+      return !(field in request.resource.data) && !(field in resource.data)
+        || (field in request.resource.data && field in resource.data && request.resource.data[field] == resource.data[field]);
+    }
+
+    match /users/{userId} {
+      allow read, write: if signedIn() && uid() == userId;
+    }
+
+    match /trees/{treeId} {
+      allow read: if isMember(treeId);
+      allow create: if signedIn()
+        && onlyKeys(['name', 'ownerId', 'discoverable', 'createdAt', 'updatedAt'])
+        && request.resource.data.ownerId == uid()
+        && str(request.resource.data.name, 1, 100)
+        && request.resource.data.discoverable is bool
+        // The creator's owner membership must be written in the same batch.
+        && getAfter(memberPath(treeId)).data.role == 'owner';
+      allow update: if isOwner(treeId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'discoverable', 'updatedAt'])
+        && str(request.resource.data.name, 1, 100)
+        && request.resource.data.discoverable is bool;
+      allow delete: if false; // not offered in the first draft
+
+      match /members/{memberId} {
+        allow read: if isMember(treeId);
+
+        function validMember() {
+          return onlyKeys(['uid', 'treeId', 'role', 'displayName', 'joinedAt', 'inviteId'])
+            && request.resource.data.uid == memberId
+            && request.resource.data.treeId == treeId
+            && str(request.resource.data.displayName, 0, 200);
+        }
+        function invite() {
+          return get(/databases/$(database)/documents/invites/$(request.resource.data.inviteId)).data;
+        }
+
+        allow create: if signedIn() && memberId == uid() && validMember() && (
+          // Creating a tree: you become its owner.
+          (request.resource.data.role == 'owner'
+            && request.resource.data.inviteId == null
+            && getAfter(/databases/$(database)/documents/trees/$(treeId)).data.ownerId == uid()
+            && !exists(/databases/$(database)/documents/trees/$(treeId)))
+          ||
+          // Joining with an invite: the role comes from the invite.
+          (request.resource.data.inviteId is string
+            && exists(/databases/$(database)/documents/invites/$(request.resource.data.inviteId))
+            && invite().treeId == treeId
+            && invite().role == request.resource.data.role
+            && request.time < invite().expiresAt)
+        );
+        // Owners change other people's roles (never to or from owner).
+        allow update: if isOwner(treeId) && memberId != uid()
+          && resource.data.role != 'owner'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+          && request.resource.data.role in ['editor', 'viewer'];
+        // Owners remove others; anyone but the owner can leave.
+        allow delete: if (isOwner(treeId) && memberId != uid())
+          || (signedIn() && memberId == uid() && resource.data.role != 'owner');
+      }
+
+      match /people/{personId} {
+        function validPerson() {
+          let d = request.resource.data;
+          return onlyKeys(['treeId', 'firstName', 'lastName', 'livedIn', 'isLiving', 'discoverable',
+                           'searchTokens', 'photoUrl', 'photoPath', 'linkedUid', 'createdBy',
+                           'createdAt', 'updatedAt'])
+            && d.treeId == treeId
+            && str(d.firstName, 1, 100)
+            && str(d.lastName, 0, 100)
+            && str(d.livedIn, 0, 200)
+            && d.isLiving is bool
+            && d.discoverable is bool
+            // Living people are never findable by strangers.
+            && (d.discoverable == false || (d.isLiving == false && treeAfter(treeId).discoverable == true))
+            && d.searchTokens is list && d.searchTokens.size() <= 100
+            && (d.photoUrl == null || str(d.photoUrl, 1, 2000))
+            && (d.photoPath == null || d.photoPath == 'trees/' + treeId + '/people/' + personId + '/photo.jpg');
+        }
+
+        allow read: if isMember(treeId);
+
+        allow create: if canEdit(treeId) && validPerson()
+          && request.resource.data.createdBy == uid()
+          // You can only mark a record as yourself, never as someone else.
+          && (request.resource.data.linkedUid == null || request.resource.data.linkedUid == uid());
+        allow update: if canEdit(treeId) && validPerson()
+          && unchanged('createdBy') && unchanged('treeId')
+          && (unchanged('linkedUid')
+              || (resource.data.linkedUid == null && request.resource.data.linkedUid == uid()));
+        allow delete: if canEdit(treeId);
+      }
+
+      match /relationships/{relId} {
+        function validRel() {
+          let d = request.resource.data;
+          return onlyKeys(['treeId', 'type', 'fromId', 'toId', 'createdBy', 'createdAt'])
+            && d.treeId == treeId
+            && d.type in ['parent', 'partner']
+            && d.fromId is string && d.toId is string && d.fromId != d.toId
+            && relId == d.type + '_' + d.fromId + '_' + d.toId
+            && exists(/databases/$(database)/documents/trees/$(treeId)/people/$(d.fromId))
+            && exists(/databases/$(database)/documents/trees/$(treeId)/people/$(d.toId));
+        }
+        allow read: if isMember(treeId);
+        allow create: if canEdit(treeId) && validRel() && request.resource.data.createdBy == uid();
+        allow update: if false;
+        allow delete: if canEdit(treeId);
+      }
+    }
+
+    // Search across trees: only discoverable records (deceased people in trees
+    // whose owner opted in). The query must filter on discoverable == true.
+    match /{path=**}/people/{personId} {
+      allow read: if signedIn() && resource.data.discoverable == true;
+    }
+
+    // Lets the app list "trees I belong to" with a collection-group query on
+    // members filtered by uid == me.
+    match /{path=**}/members/{memberId} {
+      allow read: if signedIn() && resource.data.uid == uid();
+    }
+
+    // Invite links. The random document id is the secret, so anyone signed
+    // in may read one invite by id, but only the tree owner can list them.
+    match /invites/{inviteId} {
+      allow get: if signedIn();
+      allow list: if isOwner(resource.data.treeId);
+      allow create: if isOwner(request.resource.data.treeId)
+        && onlyKeys(['treeId', 'treeName', 'role', 'createdBy', 'createdAt', 'expiresAt'])
+        && request.resource.data.role in ['editor', 'viewer']
+        && request.resource.data.createdBy == uid()
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt < request.time + duration.value(31, 'd');
+      allow delete: if isOwner(resource.data.treeId);
+      allow update: if false;
+    }
+
+    // "Same person" links between trees. Requested from one tree, accepted
+    // by an editor of the other.
+    match /personLinks/{linkId} {
+      function involved() {
+        return isMember(resource.data.fromTreeId) || isMember(resource.data.toTreeId);
+      }
+      allow read: if involved();
+      allow create: if canEdit(request.resource.data.fromTreeId)
+        && onlyKeys(['fromTreeId', 'fromPersonId', 'fromName', 'toTreeId', 'toPersonId', 'toName',
+                     'status', 'requestedBy', 'respondedBy', 'createdAt'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.requestedBy == uid()
+        && request.resource.data.respondedBy == null
+        && request.resource.data.fromTreeId != request.resource.data.toTreeId
+        && str(request.resource.data.fromName, 0, 210) && str(request.resource.data.toName, 0, 210)
+        && exists(/databases/$(database)/documents/trees/$(request.resource.data.fromTreeId)/people/$(request.resource.data.fromPersonId))
+        // The other record must be one you can see: in a tree you belong
+        // to, or a discoverable record found by search.
+        && (isMember(request.resource.data.toTreeId)
+            || get(/databases/$(database)/documents/trees/$(request.resource.data.toTreeId)/people/$(request.resource.data.toPersonId)).data.discoverable == true);
+      allow update: if canEdit(resource.data.toTreeId)
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'respondedBy'])
+        && request.resource.data.status in ['accepted', 'declined']
+        && request.resource.data.respondedBy == uid();
+      allow delete: if canEdit(resource.data.fromTreeId) || canEdit(resource.data.toTreeId);
+    }
+  }
+}
