@@ -1,9 +1,11 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// GitHub Pages serves the site from /<repo-name>/. Override with VITE_BASE
-// if you use a custom domain (set it to "/").
+// Relative asset paths, so the build works wherever it is served: GitHub
+// Pages under /familyTree/ (paths there are case-sensitive), a custom
+// domain at /, or the dev server. Routes use the URL hash, so no server
+// rewrites are needed either. Set VITE_BASE to force an absolute base.
 export default defineConfig({
-  base: process.env.VITE_BASE ?? '/familytree/',
+  base: process.env.VITE_BASE ?? './',
   plugins: [react()],
 });
