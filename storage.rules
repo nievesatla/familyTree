@@ -1,0 +1,25 @@
+rules_version = '2';
+
+// Photos live at trees/{treeId}/people/{personId}/photo.jpg. Tree members can
+// see them; owners and editors can upload (images under 5 MB) or delete.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function memberDoc(treeId) {
+      return /databases/(default)/documents/trees/$(treeId)/members/$(request.auth.uid);
+    }
+    function isMember(treeId) {
+      return request.auth != null && firestore.exists(memberDoc(treeId));
+    }
+    function canEdit(treeId) {
+      return isMember(treeId) && firestore.get(memberDoc(treeId)).data.role in ['owner', 'editor'];
+    }
+
+    match /trees/{treeId}/people/{personId}/photo.jpg {
+      allow read: if isMember(treeId);
+      allow write: if canEdit(treeId)
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if canEdit(treeId);
+    }
+  }
+}
