@@ -1,3 +1,4 @@
+import { GoogleAuthProvider, OAuthProvider, onAuthStateChanged, signInWithPopup, signOut as fbSignOut } from 'firebase/auth';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { firestoreBackend } from '../data/firestoreBackend';
 import { useCurrentTestUser } from '../data/localBackend';
@@ -23,10 +24,9 @@ function FirebaseAuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let unsub = () => {};
-    import('firebase/auth').then(({ onAuthStateChanged }) => {
-      unsub = onAuthStateChanged(firebaseAuth(), async (u) => {
+  useEffect(
+    () =>
+      onAuthStateChanged(firebaseAuth(), async (u) => {
         const appUser = u ? { uid: u.uid, displayName: u.displayName, photoURL: u.photoURL } : null;
         setUser(appUser);
         setProfile(null);
@@ -38,10 +38,9 @@ function FirebaseAuthProvider({ children }: { children: ReactNode }) {
           }
         }
         setLoading(false);
-      });
-    });
-    return () => unsub();
-  }, []);
+      }),
+    [],
+  );
 
   const run = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -61,12 +60,10 @@ function FirebaseAuthProvider({ children }: { children: ReactNode }) {
     error,
     signInWithGoogle: () =>
       run(async () => {
-        const { GoogleAuthProvider, signInWithPopup } = await import('firebase/auth');
         await signInWithPopup(firebaseAuth(), new GoogleAuthProvider());
       }),
     signInWithApple: () =>
       run(async () => {
-        const { OAuthProvider, signInWithPopup } = await import('firebase/auth');
         const provider = new OAuthProvider('apple.com');
         provider.addScope('email');
         provider.addScope('name');
@@ -74,8 +71,7 @@ function FirebaseAuthProvider({ children }: { children: ReactNode }) {
       }),
     signOut: () =>
       run(async () => {
-        const { signOut } = await import('firebase/auth');
-        await signOut(firebaseAuth());
+        await fbSignOut(firebaseAuth());
       }),
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
