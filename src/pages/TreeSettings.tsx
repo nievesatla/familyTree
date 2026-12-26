@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthContext';
 import { api, useFamilyData, useInvites, useMembers } from '../data/useFamilyData';
 
 function inviteUrl(id: string) {
-  return `${window.location.origin}${import.meta.env.BASE_URL}#/join/${id}`;
+  return `${window.location.origin}${window.location.pathname}#/join/${id}`;
 }
 
 export function TreeSettings() {

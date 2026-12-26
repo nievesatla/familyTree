@@ -11,14 +11,14 @@ npm install
 npm run dev
 ```
 
-Open the address it prints (http://localhost:5173/familytree/). With no Firebase settings the app runs in **test mode**: no sign-in, a sample family stored in your browser, and a "Viewing as" picker in the yellow bar to switch between demo people (Jordan, his partner Maya, and his third cousin Nora) and see each person's view. "Reset sample data" puts the sample family back.
+Open the address it prints (http://localhost:5173/). With no Firebase settings the app runs in **test mode**: no sign-in, a sample family stored in your browser, and a "Viewing as" picker in the yellow bar to switch between demo people (Jordan, his partner Maya, and his third cousin Nora) and see each person's view. "Reset sample data" puts the sample family back.
 
 The GitHub Pages build also runs in test mode until the Firebase variables below are set.
 
 ### On your iPhone or iPad
 
-- **Same Wi-Fi:** run `npm run dev:phone` on your computer. It prints a "Network" address like `http://192.168.1.20:5173/familytree/`; open that in Safari on the phone or iPad.
-- **Online:** once this is merged to `main` and Pages is set up (step 8 below), open `https://nievesatla.github.io/familytree/`.
+- **Same Wi-Fi:** run `npm run dev:phone` on your computer. It prints a "Network" address like `http://192.168.1.20:5173/`; open that in Safari on the phone or iPad.
+- **Online:** once this is merged to `main` and Pages is set up (step 8 below), open `https://nievesatla.github.io/familyTree/` (capital T: GitHub Pages addresses are case-sensitive and follow the repo name).
 - **Home screen:** in Safari, tap Share, then Add to Home Screen. It opens full screen with its own icon, like an app.
 
 On phones, people open in a bottom sheet (tap or swipe its handle up for more, down to close) and the menu moves to a bottom tab bar. On iPad, details open beside the tree. Drag to move, pinch to zoom, double tap to zoom in.
@@ -52,14 +52,14 @@ npm run build                # typecheck and production build
    - In Apple Developer: create a Services ID (for example `com.yourname.familytree.web`), enable Sign in with Apple on it, and add the return URL that Firebase shows (`https://<project>.firebaseapp.com/__/auth/handler`) and the domain `<project>.firebaseapp.com`.
    - Create a Sign in with Apple key and note the Key ID and your Team ID.
    - In Firebase: Authentication > Sign-in method > Apple > Enable, then paste the Services ID, Team ID, Key ID and private key.
-6. **Authorized domains:** Authentication > Settings > Authorized domains > add `<your-github-username>.github.io`.
+6. **Authorized domains:** Authentication > Settings > Authorized domains > add `nievesatla.github.io`.
 7. **Deploy rules and indexes:**
    ```sh
    npx firebase-tools login
    npx firebase-tools use --add          # pick your project
    npx firebase-tools deploy --only firestore:rules,firestore:indexes,storage
    ```
-8. **GitHub Pages:** repo Settings > Pages > Source: GitHub Actions. Pushing to `main` runs the tests and deploys to `https://<your-github-username>.github.io/familytree/`. If you use a custom domain, build with `VITE_BASE=/`.
+8. **GitHub Pages:** repo Settings > Pages > Source: GitHub Actions. Pushing to `main` runs the tests and deploys to `https://<your-github-username>.github.io/<repo-name>/`, for this repo `https://nievesatla.github.io/familyTree/`. The build uses relative paths, so it also works on a custom domain without changes.
 
 ## How it's put together
 
