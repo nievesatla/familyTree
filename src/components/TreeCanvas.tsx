@@ -29,7 +29,12 @@ const MAX_SCALE = 2.5;
 export function TreeCanvas({ graph, layout, visible, selectedId, focusId, onSelect }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const [view, setViewState] = useState<View>({ x: 40, y: 40, scale: 1 });
+  // Phones start a little zoomed out, so you and your partner both fit.
+  const [view, setViewState] = useState<View>(() => ({
+    x: 40,
+    y: 40,
+    scale: typeof window !== 'undefined' && window.innerWidth < 700 ? 0.7 : 1,
+  }));
   const viewRef = useRef(view);
   const setView = useCallback((next: View | ((v: View) => View)) => {
     setViewState((v) => {
@@ -57,9 +62,15 @@ export function TreeCanvas({ graph, layout, visible, selectedId, focusId, onSele
       const { width, height } = wrap.getBoundingClientRect();
       const node = id ? layout.nodes.get(id) : undefined;
       if (node) {
+        // Center on you and your partner together, when they're side by side.
+        const partners = [...(graph.nodes.get(node.id)?.partners ?? [])]
+          .map((p) => layout.nodes.get(p))
+          .filter((p) => p && p.generation === node.generation);
+        const xs = [node, ...partners].map((p) => p!.x + NODE_W / 2);
+        const midX = xs.reduce((a, b) => a + b, 0) / xs.length;
         setView((v) => ({
           scale: v.scale,
-          x: width / 2 - (node.x + NODE_W / 2) * v.scale,
+          x: width / 2 - midX * v.scale,
           y: height / 2 - (node.y + NODE_H / 2) * v.scale,
         }));
       } else {
@@ -71,7 +82,7 @@ export function TreeCanvas({ graph, layout, visible, selectedId, focusId, onSele
         setView({ scale, x: (width - layout.width * scale) / 2, y: (height - layout.height * scale) / 2 });
       }
     },
-    [layout, setView],
+    [layout, graph, setView],
   );
 
   // Center on "you" (or fit) when the tree first appears or changes shape.

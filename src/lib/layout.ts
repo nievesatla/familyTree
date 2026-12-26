@@ -242,13 +242,21 @@ export function layoutFamily(
   for (const fams of byGap.values()) {
     const dropX = (f: { parents: Placed[] }) => f.parents.reduce((s, p) => s + p.x + NODE_W / 2, 0) / f.parents.length;
     fams.sort((a, b) => dropX(a) - dropX(b));
+    const drops = fams.map(dropX);
     fams.forEach((fam, slot) => {
       const px = dropX(fam);
+      // A child's line must never continue straight on from another
+      // family's drop line, or the child reads as theirs. Move it aside.
+      const childX = (c: Placed) => {
+        const mid = c.x + NODE_W / 2;
+        const clash = drops.find((d, i) => i !== slot && Math.abs(d - mid) < 18);
+        return clash === undefined ? mid : mid + (mid <= clash ? -40 : 40);
+      };
       const childY = fam.children[0].y;
       const topY = fam.parents[0].y + (fam.parents.length > 1 ? NODE_H / 2 : NODE_H);
       // Spread the bars of this gap between 20% and 80% of its height.
       const busY = childY - V_GAP * (0.2 + (0.6 * (slot + 0.5)) / fams.length);
-      const xs = fam.children.map((c) => c.x + NODE_W / 2);
+      const xs = fam.children.map(childX);
       const minX = Math.min(px, ...xs);
       const maxX = Math.max(px, ...xs);
       const parts = [`M${px},${topY} L${px},${busY}`, `M${minX},${busY} L${maxX},${busY}`];

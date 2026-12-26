@@ -212,7 +212,7 @@ main { flex: 1; min-height: 0; overflow: auto; }
 .sw-connector { border: 2px dashed var(--line); opacity: .7; }
 .panel .kinship.married-in { color: var(--inlaw); }
 @media (max-width: 699px) {
-  .legend { bottom: 12px; flex-direction: row; flex-wrap: wrap; max-width: 60%; font-size: 11px; }
+  .legend { top: 8px; bottom: auto; left: 8px; right: 8px; flex-direction: row; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; padding: 6px 8px; }
   .with-panel .legend { display: none; }
 }
 .inlaw-chip { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; letter-spacing: .05em; color: white; background: var(--inlaw); border-radius: 99px; padding: 1px 8px; vertical-align: middle; }

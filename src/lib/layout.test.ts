@@ -77,6 +77,17 @@ describe('in-laws in the sample family (as Jordan)', async () => {
     for (const bars of byRow.values()) expect(new Set(bars).size).toBe(bars.length);
   });
 
+  it("never lines a child's line up with another family's drop line", () => {
+    const fams = layout.edges.filter((e) => e.kind === 'child');
+    const drops = fams.map((e) => Number(/^M([\d.]+),/.exec(e.path)![1]));
+    const rowOf = fams.map((e) => Number(/,([\d.]+)$/.exec(e.path)![1]));
+    fams.forEach((e, i) => {
+      const verticals = [...e.path.matchAll(/M([\d.]+),[\d.]+ L\1,[\d.]+/g)].slice(1).map((m) => Number(m[1]));
+      for (const v of verticals)
+        for (const [j, d] of drops.entries()) if (j !== i && rowOf[j] === rowOf[i]) expect(Math.abs(v - d)).toBeGreaterThanOrEqual(18);
+    });
+  });
+
   it('marks the spouse link between Jordan and Maya', () => {
     const y = at('reyes/jordan').y + 32;
     const spouse = layout.edges.find((e) => e.kind === 'partner' && e.marker?.y === y && Math.abs(e.marker.x - (cx('reyes/jordan') + cx('reyes/maya')) / 2) < 1);
