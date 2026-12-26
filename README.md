@@ -15,6 +15,14 @@ Open the address it prints (http://localhost:5173/familytree/). With no Firebase
 
 The GitHub Pages build also runs in test mode until the Firebase variables below are set.
 
+### On your iPhone or iPad
+
+- **Same Wi-Fi:** run `npm run dev:phone` on your computer. It prints a "Network" address like `http://192.168.1.20:5173/familytree/`; open that in Safari on the phone or iPad.
+- **Online:** once this is merged to `main` and Pages is set up (step 8 below), open `https://nievesatla.github.io/familytree/`.
+- **Home screen:** in Safari, tap Share, then Add to Home Screen. It opens full screen with its own icon, like an app.
+
+On phones, people open in a bottom sheet (tap or swipe its handle up for more, down to close) and the menu moves to a bottom tab bar. On iPad, details open beside the tree. Drag to move, pinch to zoom, double tap to zoom in.
+
 ## Run it with real sign-in
 
 Fill in `.env.local` from `.env.example` with your Firebase web config, then `npm run dev`. Test mode turns off by itself once the values are present (or force it with `VITE_TEST_MODE=true`).

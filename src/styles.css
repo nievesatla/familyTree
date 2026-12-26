@@ -14,7 +14,8 @@
   background: var(--bg);
 }
 * { box-sizing: border-box; }
-body { margin: 0; }
+html, body { margin: 0; height: 100%; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+body { -webkit-tap-highlight-color: transparent; }
 a { color: var(--accent); }
 button, .button {
   font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line);
@@ -43,7 +44,7 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; }
 .provider { padding: 10px; font-weight: 600; }
 .provider.apple { background: black; color: white; border-color: black; }
 
-.shell { height: 100vh; display: flex; flex-direction: column; }
+.shell { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
 .topbar { display: flex; align-items: center; gap: 24px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .topbar nav { display: flex; gap: 16px; flex: 1; }
 .topbar nav a { text-decoration: none; color: var(--muted); }
@@ -108,10 +109,79 @@ main { flex: 1; min-height: 0; overflow: auto; }
 .invite, .member, .link-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
 .invite input { flex: 1; }
 .member span:first-child, .link-row span { flex: 1; }
-@media (max-width: 640px) {
-  .topbar { flex-wrap: wrap; gap: 8px; }
-  .panel { top: auto; height: 60%; right: 8px; left: 8px; width: auto; }
 }
 .test-bar { display: flex; align-items: center; gap: 12px; padding: 6px 20px; background: #fff4d6; border-bottom: 1px solid #ecd9a0; font-size: 14px; flex-wrap: wrap; }
 .test-bar > span { flex: 1; }
 .claim-list { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---- iPhone and iPad ------------------------------------------------------ */
+
+/* Notch and home-bar safe areas (the page draws edge to edge). */
+.test-bar { padding-top: max(6px, env(safe-area-inset-top)); padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
+.topbar { padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
+.test-bar + .topbar { padding-top: 10px; }
+.shell > .topbar:first-child { padding-top: max(10px, env(safe-area-inset-top)); }
+.canvas-controls { left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); }
+
+/* Finger-sized controls on touch screens; 16px text stops iOS zooming on focus. */
+@media (pointer: coarse) {
+  button, .button, select { min-height: 44px; }
+  button.small { min-height: 32px; min-width: 32px; }
+  button.link { min-height: 32px; }
+  input, select { font-size: 16px; min-height: 44px; }
+  .canvas-controls button { min-width: 48px; min-height: 48px; font-size: 20px; }
+  .panel li { padding: 6px 0; }
+  label.inline input[type='radio'], label.inline input[type='checkbox'] { width: 22px; height: 22px; }
+}
+
+/* iPad and desktop: details sit beside the tree (split view), not over it. */
+.workspace.with-panel.layout-tablet,
+.workspace.with-panel.layout-desktop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.workspace.with-panel.layout-tablet { grid-template-columns: minmax(0, 1fr) 340px; }
+.workspace.with-panel > .toolbar { grid-column: 1 / -1; }
+.panel.side { position: relative; inset: auto; width: auto; max-width: none; border-radius: 0; border-width: 0 0 0 1px;
+  box-shadow: none; padding-right: max(16px, env(safe-area-inset-right)); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+
+/* Phones: a bottom tab bar, and details in a bottom sheet. */
+@media (max-width: 699px) {
+  .topbar { gap: 8px; padding-top: 8px; padding-bottom: 8px; }
+  .topbar .me span { display: none; }
+  .topbar nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    display: flex; justify-content: space-around; gap: 0;
+    background: var(--panel); border-top: 1px solid var(--line);
+    padding: 4px max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+  .topbar nav a { flex: 1; text-align: center; padding: 10px 4px; font-size: 13px; }
+  main { padding-bottom: calc(52px + env(safe-area-inset-bottom)); }
+  .test-bar > span { display: none; }
+  .test-bar { gap: 8px; font-size: 13px; }
+  .toolbar { font-size: 13px; padding: 6px 12px; }
+  .canvas-controls { bottom: 12px; }
+  .page.pad { padding: 16px max(16px, env(safe-area-inset-left)); }
+  .invite { flex-wrap: wrap; }
+  .invite input { flex-basis: 100%; }
+}
+
+.panel.sheet {
+  position: fixed; z-index: 30; left: 0; right: 0; top: auto; width: auto; max-width: none;
+  bottom: calc(52px + env(safe-area-inset-bottom));
+  height: 48dvh; height: 48vh; height: 48dvh;
+  border-radius: 18px 18px 0 0; border-width: 1px 0 0;
+  padding: 0 max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left));
+  box-shadow: 0 -8px 28px rgba(0,0,0,.18);
+  transition: height 180ms ease;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.panel.sheet.expanded { height: calc(100dvh - 120px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+.panel.sheet .panel-body { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding-bottom: 12px; }
+.panel.sheet .close { top: 14px; right: max(10px, env(safe-area-inset-right)); }
+.sheet-handle { display: flex; justify-content: center; align-items: center; width: 100%; border: none; background: none;
+  padding: 10px 0 6px; min-height: 28px; touch-action: none; cursor: grab; }
+.sheet-handle span { width: 40px; height: 5px; border-radius: 3px; background: var(--line); }
+.panel.sheet .person-head { padding-right: 36px; }
+.panel.sheet .row { flex-direction: column; align-items: stretch; }

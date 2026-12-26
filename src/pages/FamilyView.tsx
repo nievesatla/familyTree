@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { PersonPanel } from '../components/PersonPanel';
 import { TreeCanvas } from '../components/TreeCanvas';
+import { useViewport } from '../components/useViewport';
 import { useFamilyData } from '../data/useFamilyData';
 import { buildGraph } from '../lib/graph';
 import { computeVisibility } from '../lib/kinship';
@@ -18,6 +19,7 @@ export function FamilyView() {
   const { user, profile } = useAuth();
   const data = useFamilyData();
   const [selected, setSelected] = useState<string | null>(null);
+  const viewport = useViewport();
 
   const graph = useMemo(
     () => buildGraph(data.people, data.relationships, data.links, profile?.homeTreeId),
@@ -68,19 +70,27 @@ export function FamilyView() {
     ? data.people.filter((p) => p.treeId !== person.treeId && graph.canonical(personKey(p.treeId, p.id)) !== selected)
     : [];
 
+  const shownCount = visible.size - [...visible.values()].filter((v) => v.kind === 'connector').length;
+  const panelOpen = !!(person && info && user);
+
   return (
-    <div className="workspace">
+    <div className={`workspace layout-${viewport}${panelOpen ? ' with-panel' : ''}`}>
       <div className="toolbar">
-        <span>
-          You can see {visible.size - [...visible.values()].filter((v) => v.kind === 'connector').length} people: blood
-          relatives up to third cousins within three generations, and in-laws up to second cousins in your generation plus
-          your partner's parents and grandparents. Drag to move around, scroll or pinch to zoom.
-        </span>
+        {viewport === 'phone' ? (
+          <span>You can see {shownCount} people. Drag to move, pinch to zoom, tap someone to open them.</span>
+        ) : (
+          <span>
+            You can see {shownCount} people: blood relatives up to third cousins within three generations, and in-laws
+            up to second cousins in your generation plus your partner's parents and grandparents. Drag to move around,
+            pinch or scroll to zoom, double tap to zoom in.
+          </span>
+        )}
       </div>
       <TreeCanvas graph={graph} layout={layout} visible={visible} selectedId={selected} focusId={selfId} onSelect={setSelected} />
       {person && info && user ? (
         <PersonPanel
           key={selected}
+          mode={viewport === 'phone' ? 'sheet' : 'side'}
           person={person}
           limited={limited}
           canEdit={!limited && data.hasEditorRole(person.treeId)}

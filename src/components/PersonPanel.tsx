@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { fullName } from '../data/backend';
 import { api } from '../data/useFamilyData';
@@ -6,6 +6,8 @@ import { personKey, type Person, type PersonLink, type Relationship, type Tree }
 import { PersonForm } from './PersonForm';
 
 interface Props {
+  /** "sheet" slides up from the bottom (phones), "side" sits beside the tree (iPad, desktop). */
+  mode: 'sheet' | 'side';
   person: Person;
   /** Outside your visibility window (a faded connector): name only, no editing. */
   limited: boolean;
@@ -27,6 +29,58 @@ interface Props {
 }
 
 type AddKind = 'parent' | 'child' | 'partner';
+
+/**
+ * The frame around person details. On phones it is a bottom sheet: it opens
+ * half height, and you tap or swipe its handle up for full height, or swipe
+ * down to close.
+ */
+export function PanelFrame(props: {
+  mode: 'sheet' | 'side';
+  title: string;
+  forceExpanded?: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const swipe = useRef<number | null>(null);
+  const full = expanded || props.forceExpanded;
+
+  const onHandleDown = (e: PointerEvent) => {
+    swipe.current = e.clientY;
+    capture(e);
+  };
+  const onHandleUp = (e: PointerEvent) => {
+    if (swipe.current === null) return;
+    const dy = e.clientY - swipe.current;
+    swipe.current = null;
+    if (dy > 60) {
+      if (full && !props.forceExpanded) setExpanded(false);
+      else props.onClose();
+    } else if (dy < -40) setExpanded(true);
+    else if (!props.forceExpanded) setExpanded(!expanded);
+  };
+
+  return (
+    <aside className={`panel ${props.mode}${full ? ' expanded' : ''}`} role="dialog" aria-label={props.title}>
+      {props.mode === 'sheet' ? (
+        <button
+          className="sheet-handle"
+          aria-label={full ? 'Show less' : 'Show more'}
+          onPointerDown={onHandleDown}
+          onPointerUp={onHandleUp}
+          onPointerCancel={() => (swipe.current = null)}
+        >
+          <span />
+        </button>
+      ) : null}
+      <button className="close" onClick={props.onClose} aria-label="Close">
+        ✕
+      </button>
+      <div className="panel-body">{props.children}</div>
+    </aside>
+  );
+}
 
 export function PersonPanel(props: Props) {
   const { person, canEdit, uid, treePeople, treeRelationships, isVisible, linkCandidates, trees, links } = props;
@@ -61,16 +115,13 @@ export function PersonPanel(props: Props) {
 
   if (props.limited) {
     return (
-      <aside className="panel">
-        <button className="close" onClick={props.onClose} aria-label="Close">
-          ✕
-        </button>
+      <PanelFrame mode={props.mode} title={fullName(person)} onClose={props.onClose}>
         <h3>{fullName(person)}</h3>
         <p className="muted">
           Outside what you can see. Shown only so the family lines connect, so their details and relatives are hidden and
           they can't be edited from your view.
         </p>
-      </aside>
+      </PanelFrame>
     );
   }
 
@@ -123,11 +174,7 @@ export function PersonPanel(props: Props) {
   const candidates = [...visibleInTree.values()].filter((p) => p.id !== person.id);
 
   return (
-    <aside className="panel">
-      <button className="close" onClick={props.onClose} aria-label="Close">
-        ✕
-      </button>
-
+    <PanelFrame mode={props.mode} title={fullName(person)} forceExpanded={editing || adding !== null} onClose={props.onClose}>
       {editing ? (
         <PersonForm
           initial={person}
@@ -157,6 +204,7 @@ export function PersonPanel(props: Props) {
       {canEdit && !editing ? (
         <div className="actions">
           <button onClick={() => setEditing(true)}>Edit</button>
+          {/* On iPhone and iPad this opens the menu to take a photo or pick one from the library. */}
           <label className="button">
             {person.photoUrl ? 'Change photo' : 'Add photo'}
             <input
@@ -307,6 +355,15 @@ export function PersonPanel(props: Props) {
       </div>
 
       {error ? <p className="error">{error}</p> : null}
-    </aside>
+    </PanelFrame>
   );
+}
+
+/** Keep receiving a pointer's events after it leaves the element. Can throw for a pointer the browser already dropped. */
+function capture(e: PointerEvent) {
+  try {
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+  } catch {
+    // ignore
+  }
 }

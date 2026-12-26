@@ -19,7 +19,8 @@ You sign in with Google or Apple and you're already in your tree as "you". You a
 4. An interactive tree view you can drag, zoom and click on. Clicking a person opens their details, their relatives and buttons to add a new relative.
 5. Contributors: a tree owner makes an invite link. Editors add and change people directly, with no approval step. Viewers can only look.
 6. Linking trees: if the same person is in two trees, an editor sends a link request and an editor of the other tree accepts. The trees are then joined for data, and the same visibility rules cover the joined family.
-7. A test mode with no sign-in: a sample family kept in the browser, with a few demo people you can switch between to see each person's view.
+7. Built for iPhone and iPad first: drag and pinch on the tree, finger-sized buttons, details in a bottom sheet on phones and beside the tree on iPad, and it can be added to the home screen to open full screen like an app.
+8. A test mode with no sign-in: a sample family kept in the browser, with a few demo people you can switch between to see each person's view.
 There is no search in this version.
 
 **Who you can see**
