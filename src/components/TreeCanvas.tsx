@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'rea
 import type { FamilyGraph } from '../lib/graph';
 import type { VisiblePerson } from '../lib/kinship';
 import { NODE_H, NODE_W, type Layout } from '../lib/layout';
+import { ExportButton } from './ExportButton';
 
 interface Props {
   graph: FamilyGraph;
@@ -281,9 +282,21 @@ export function TreeCanvas({ graph, layout, visible, selectedId, focusId, onSele
         </button>
         <button onClick={() => centerOn(null)}>Fit</button>
         {focusId ? <button onClick={() => centerOn(focusId)}>Me</button> : null}
+        <ExportButton svgRef={svgRef} options={() => exportOptions(graph, layout, visible, focusId)} />
       </div>
     </div>
   );
+}
+
+function exportOptions(graph: FamilyGraph, layout: Layout, visible?: Map<string, VisiblePerson>, focusId?: string | null) {
+  const me = focusId ? graph.nodes.get(focusId)?.primary : undefined;
+  const date = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+  // Faded people who only connect the family aren't counted, as on screen.
+  const count = [...layout.nodes.keys()].filter((id) => visible?.get(id)?.kind !== 'connector').length;
+  return {
+    title: me ? `${me.firstName} ${me.lastName}'s family tree`.replace(/\s+'/, "'") : 'Family tree',
+    subtitle: `${count} ${count === 1 ? 'person' : 'people'} · ${date}`,
+  };
 }
 
 function truncate(s: string, n: number) {
