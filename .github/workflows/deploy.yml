@@ -26,17 +26,29 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: Report whether Firebase settings are present
+        env:
+          HAS_KEY: ${{ (vars.VITE_FIREBASE_API_KEY || secrets.VITE_FIREBASE_API_KEY) != '' }}
+          HAS_PROJECT: ${{ (vars.VITE_FIREBASE_PROJECT_ID || secrets.VITE_FIREBASE_PROJECT_ID) != '' }}
+          HAS_APP: ${{ (vars.VITE_FIREBASE_APP_ID || secrets.VITE_FIREBASE_APP_ID) != '' }}
+        run: |
+          if [ "$HAS_KEY" = "true" ] && [ "$HAS_PROJECT" = "true" ] && [ "$HAS_APP" = "true" ]; then
+            echo "Firebase settings found: building with real sign-in."
+          else
+            echo "::notice::Firebase settings missing (API key: $HAS_KEY, project: $HAS_PROJECT, app: $HAS_APP). Building in test mode."
+          fi
       - run: npm run build
         env:
-          # Set these under Settings > Secrets and variables > Actions > Variables.
-          # With none set, the site builds in test mode (no sign-in, sample family).
+          # Set these under Settings > Secrets and variables > Actions > Variables
+          # (secrets with the same names work too). With none set, the site
+          # builds in test mode (no sign-in, sample family).
           VITE_TEST_MODE: ${{ vars.VITE_TEST_MODE }}
-          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
-          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
-          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY || secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN || secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID || secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET || secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID || secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID || secrets.VITE_FIREBASE_APP_ID }}
       - if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
         with:

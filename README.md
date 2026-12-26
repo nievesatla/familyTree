@@ -44,6 +44,8 @@ npm run build                # typecheck and production build
 
 ## Turning on real sign-in (one-time setup, only the project owner can do these)
 
+Status (Dec 26): Firebase project, Firestore, Storage, Google sign-in, the authorized domain and the security rules are set up. Apple sign-in (step 5) is still to do. Each deploy's "Report whether Firebase settings are present" step says whether the build found the settings.
+
 1. **Create a Firebase project** at https://console.firebase.google.com and add a Web app. Copy its config values into `.env.local` (local) and into the repo's Actions variables (for the deployed site): Settings > Secrets and variables > Actions > Variables, names `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`.
 2. **Firestore:** Build > Firestore Database > Create database (production mode).
 3. **Storage (photos):** Build > Storage > Get started. New Storage buckets need the pay-as-you-go (Blaze) plan; the free allowance still applies.
