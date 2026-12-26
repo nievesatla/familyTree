@@ -28,8 +28,58 @@ describe('layoutFamily', () => {
     expect(Math.abs(a.x - b.x)).toBeGreaterThanOrEqual(NODE_W);
   });
 
-  it('draws one partner line and one line per child', () => {
-    expect(layout.edges.filter((e) => e.kind === 'partner')).toHaveLength(1);
-    expect(layout.edges.filter((e) => e.kind === 'child')).toHaveLength(2);
+  it('draws one spouse link and one family line for both children', () => {
+    const partner = layout.edges.filter((e) => e.kind === 'partner');
+    expect(partner).toHaveLength(1);
+    expect(partner[0].marker).toBeDefined();
+    const family = layout.edges.filter((e) => e.kind === 'child');
+    expect(family).toHaveLength(1);
+    expect(family[0].tone).toBe('blood');
+  });
+});
+
+describe('in-laws in the sample family (as Jordan)', async () => {
+  const { sampleFamily } = await import('../data/localBackend');
+  const { computeVisibility, isMarriedIn } = await import('./kinship');
+  const d = sampleFamily();
+  const graph = buildGraph(Object.values(d.people), Object.values(d.relationships), Object.values(d.links), 'reyes');
+  const vis = computeVisibility(graph, graph.canonical('reyes/jordan')!);
+  const gens = new Map([...vis.values()].map((v) => [v.id, v.generation]));
+  const marriedIn = new Set([...vis.values()].filter((v) => isMarriedIn(v.kind)).map((v) => v.id));
+  const layout = layoutFamily(graph, gens, new Set(), marriedIn);
+  const at = (key: string) => layout.nodes.get(graph.canonical(key)!)!;
+  const cx = (key: string) => at(key).x + NODE_W / 2;
+  const busYs = (path: string) => [...path.matchAll(/M[\d.]+,([\d.]+) L[\d.]+,\1/g)].map((m) => Number(m[1]));
+
+  it("puts Maya on the side of Jordan nearer her own parents", () => {
+    const mayaParents = (cx('chen/wei') + cx('chen/grace')) / 2;
+    const jordanParents = (cx('reyes/luis') + cx('reyes/elena')) / 2;
+    const mayaSide = Math.sign(cx('reyes/maya') - cx('reyes/jordan'));
+    expect(mayaSide).toBe(Math.sign(mayaParents - jordanParents));
+  });
+
+  it("draws Maya's line from her own parents, in the in-law style", () => {
+    const mayaX = cx('reyes/maya');
+    const lines = layout.edges.filter((e) => e.kind === 'child' && e.path.includes(`M${mayaX},`));
+    expect(lines).toHaveLength(1);
+    expect(lines[0].tone).toBe('inlaw');
+    const drop = (cx('chen/wei') + cx('chen/grace')) / 2;
+    expect(lines[0].path.startsWith(`M${drop},`)).toBe(true);
+  });
+
+  it('gives every family between two rows its own bar height', () => {
+    const byRow = new Map<number, number[]>();
+    for (const e of layout.edges.filter((e) => e.kind === 'child')) {
+      const childY = Number(/L[\d.]+,([\d.]+)$/.exec(e.path)![1]);
+      const bar = busYs(e.path)[0];
+      byRow.set(childY, [...(byRow.get(childY) ?? []), bar]);
+    }
+    for (const bars of byRow.values()) expect(new Set(bars).size).toBe(bars.length);
+  });
+
+  it('marks the spouse link between Jordan and Maya', () => {
+    const y = at('reyes/jordan').y + 32;
+    const spouse = layout.edges.find((e) => e.kind === 'partner' && e.marker?.y === y && Math.abs(e.marker.x - (cx('reyes/jordan') + cx('reyes/maya')) / 2) < 1);
+    expect(spouse).toBeDefined();
   });
 });

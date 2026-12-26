@@ -92,4 +92,6 @@ One set of rules for everyone, counted from you through common ancestors. They d
 - Ancestors outside the window that connect visible people show as faded name-only "connectors" that can't be opened or edited.
 - Trees that aren't linked can't see each other. Linked trees are one family under the same rules.
 
+In-laws (anyone who married in: your partner, your partner's relatives, your relatives' partners; `isMarriedIn` in `src/lib/kinship.ts`) get a tan card, dashed brown border and photo ring, and an IN-LAW badge. Spouses are joined by a double line with a ring marker, and each family's parent line runs on its own level so it can't be mistaken for another family's. See docs/overview.md, "How in-laws look".
+
 The numbers live in `DEFAULT_RULES` in `src/lib/kinship.ts`. These rules are applied in the app; the database only enforces tree membership and roles for now (see docs/overview.md).
