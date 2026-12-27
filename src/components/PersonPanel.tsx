@@ -24,6 +24,8 @@ interface Props {
   trees: Tree[];
   links: PersonLink[];
   kinshipLabel?: string;
+  /** Married into your family: shown with the in-law styling. */
+  marriedIn?: boolean;
   onSelect: (key: string) => void;
   onClose: () => void;
 }
@@ -190,7 +192,12 @@ export function PersonPanel(props: Props) {
           {person.photoUrl ? <img className="photo" src={person.photoUrl} alt="" /> : <div className="photo placeholder">{person.firstName[0]}</div>}
           <div>
             <h3>{fullName(person)}</h3>
-            {props.kinshipLabel ? <p className="kinship">{props.kinshipLabel}</p> : null}
+            {props.kinshipLabel ? (
+              <p className={`kinship${props.marriedIn ? ' married-in' : ''}`}>
+                {props.kinshipLabel}
+                {props.marriedIn ? <span className="inlaw-chip">IN-LAW</span> : null}
+              </p>
+            ) : null}
             <p>{person.isLiving ? 'Living' : 'Deceased'}</p>
             {person.livedIn ? <p>Lived in {person.livedIn}</p> : null}
             <p className="muted">

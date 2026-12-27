@@ -5,7 +5,7 @@ import { TreeCanvas } from '../components/TreeCanvas';
 import { useViewport } from '../components/useViewport';
 import { useFamilyData } from '../data/useFamilyData';
 import { buildGraph } from '../lib/graph';
-import { computeVisibility } from '../lib/kinship';
+import { computeVisibility, isMarriedIn } from '../lib/kinship';
 import { layoutFamily } from '../lib/layout';
 import { personKey } from '../lib/types';
 
@@ -38,7 +38,8 @@ export function FamilyView() {
   const layout = useMemo(() => {
     const gens = new Map([...visible.values()].map((v) => [v.id, v.generation]));
     const dimmed = new Set([...visible.values()].filter((v) => v.kind === 'connector').map((v) => v.id));
-    return layoutFamily(graph, gens, dimmed);
+    const marriedIn = new Set([...visible.values()].filter((v) => isMarriedIn(v.kind)).map((v) => v.id));
+    return layoutFamily(graph, gens, dimmed, marriedIn);
   }, [graph, visible]);
 
   const isVisible = useCallback(
@@ -102,6 +103,7 @@ export function FamilyView() {
           trees={data.trees}
           links={data.links}
           kinshipLabel={info.label}
+          marriedIn={isMarriedIn(info.kind)}
           onSelect={(key) => setSelected(graph.canonical(key) ?? null)}
           onClose={() => setSelected(null)}
         />

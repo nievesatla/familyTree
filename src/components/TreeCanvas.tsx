@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { FamilyGraph } from '../lib/graph';
-import type { VisiblePerson } from '../lib/kinship';
+import { isMarriedIn, type VisiblePerson } from '../lib/kinship';
 import { NODE_H, NODE_W, type Layout } from '../lib/layout';
 
 interface Props {
@@ -29,7 +29,12 @@ const MAX_SCALE = 2.5;
 export function TreeCanvas({ graph, layout, visible, selectedId, focusId, onSelect }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const [view, setViewState] = useState<View>({ x: 40, y: 40, scale: 1 });
+  // Phones start a little zoomed out, so you and your partner both fit.
+  const [view, setViewState] = useState<View>(() => ({
+    x: 40,
+    y: 40,
+    scale: typeof window !== 'undefined' && window.innerWidth < 700 ? 0.7 : 1,
+  }));
   const viewRef = useRef(view);
   const setView = useCallback((next: View | ((v: View) => View)) => {
     setViewState((v) => {
@@ -57,9 +62,15 @@ export function TreeCanvas({ graph, layout, visible, selectedId, focusId, onSele
       const { width, height } = wrap.getBoundingClientRect();
       const node = id ? layout.nodes.get(id) : undefined;
       if (node) {
+        // Center on you and your partner together, when they're side by side.
+        const partners = [...(graph.nodes.get(node.id)?.partners ?? [])]
+          .map((p) => layout.nodes.get(p))
+          .filter((p) => p && p.generation === node.generation);
+        const xs = [node, ...partners].map((p) => p!.x + NODE_W / 2);
+        const midX = xs.reduce((a, b) => a + b, 0) / xs.length;
         setView((v) => ({
           scale: v.scale,
-          x: width / 2 - (node.x + NODE_W / 2) * v.scale,
+          x: width / 2 - midX * v.scale,
           y: height / 2 - (node.y + NODE_H / 2) * v.scale,
         }));
       } else {
@@ -71,7 +82,7 @@ export function TreeCanvas({ graph, layout, visible, selectedId, focusId, onSele
         setView({ scale, x: (width - layout.width * scale) / 2, y: (height - layout.height * scale) / 2 });
       }
     },
-    [layout, setView],
+    [layout, graph, setView],
   );
 
   // Center on "you" (or fit) when the tree first appears or changes shape.
@@ -220,7 +231,17 @@ export function TreeCanvas({ graph, layout, visible, selectedId, focusId, onSele
       >
         <g transform={`translate(${view.x},${view.y}) scale(${view.scale})`}>
           {layout.edges.map((edge, i) => (
-            <path key={i} d={edge.path} className={`edge edge-${edge.kind}${edge.dim ? ' dim' : ''}`} />
+            <g key={i} className={`edge-group tone-${edge.tone}${edge.dim ? ' dim' : ''}`}>
+              <path d={edge.path} className={`edge edge-${edge.kind}`} />
+              {edge.marker ? (
+                // Two linked rings: the spouse marker.
+                <g className="spouse-marker" transform={`translate(${edge.marker.x},${edge.marker.y})`}>
+                  <circle r={11} className="spouse-marker-bg" />
+                  <circle cx={-3.5} r={5} />
+                  <circle cx={3.5} r={5} />
+                </g>
+              ) : null}
+            </g>
           ))}
           {[...layout.nodes.values()].map((placed) => {
             const node = graph.nodes.get(placed.id);
@@ -228,9 +249,11 @@ export function TreeCanvas({ graph, layout, visible, selectedId, focusId, onSele
             const p = node.primary;
             const info = visible?.get(placed.id);
             const connector = info?.kind === 'connector';
+            const marriedIn = !!info && isMarriedIn(info.kind);
             const classes = [
               'person',
               info ? `kind-${info.kind}` : '',
+              marriedIn ? 'married-in' : info && !connector ? 'blood-line' : '',
               p.isLiving ? 'living' : 'deceased',
               selectedId === placed.id ? 'selected' : '',
             ].join(' ');
@@ -243,6 +266,7 @@ export function TreeCanvas({ graph, layout, visible, selectedId, focusId, onSele
                   <circle cx={32} cy={NODE_H / 2} r={22} />
                 </clipPath>
                 <circle className="avatar-bg" cx={32} cy={NODE_H / 2} r={22} />
+                <circle className="avatar-ring" cx={32} cy={NODE_H / 2} r={23.5} />
                 {p.photoUrl && !connector ? (
                   <image href={p.photoUrl} x={10} y={NODE_H / 2 - 22} width={44} height={44} clipPath={`url(#${clipId})`} preserveAspectRatio="xMidYMid slice" />
                 ) : (
@@ -262,6 +286,14 @@ export function TreeCanvas({ graph, layout, visible, selectedId, focusId, onSele
                     {truncate(info.label, 22)}
                   </text>
                 ) : null}
+                {marriedIn ? (
+                  <g className="inlaw-badge" transform={`translate(${NODE_W - 58},-9)`}>
+                    <rect width={52} height={18} rx={9} />
+                    <text x={26} y={12.5} textAnchor="middle">
+                      IN-LAW
+                    </text>
+                  </g>
+                ) : null}
                 {info?.kind === 'self' ? (
                   <text className="label" x={62} y={56}>
                     You
@@ -272,6 +304,15 @@ export function TreeCanvas({ graph, layout, visible, selectedId, focusId, onSele
           })}
         </g>
       </svg>
+      {visible ? (
+        <div className="legend" aria-label="Legend">
+          <span><i className="sw sw-self" /> You</span>
+          <span><i className="sw sw-blood" /> Blood relative</span>
+          <span><i className="sw sw-inlaw" /> In-law</span>
+          <span><i className="sw sw-spouse" /> Spouse</span>
+          <span><i className="sw sw-connector" /> Outside your view</span>
+        </div>
+      ) : null}
       <div className="canvas-controls">
         <button onClick={() => rect && zoomAt(1.2, rect.width / 2, rect.height / 2)} aria-label="Zoom in">
           +

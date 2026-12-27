@@ -32,6 +32,15 @@ One set of rules, applied to everyone, centered on you:
 5. You can only edit people inside your window, and only in trees where you're an editor.
 6. Trees that aren't connected can't see each other at all.
 
+**How in-laws look**
+Anyone who married into your family is drawn so you can tell at a glance they aren't blood family:
+1. Who counts: your spouse or partner, your partner's relatives (parents, grandparents, siblings, cousins), and the partners of your blood relatives (like an aunt's husband).
+2. Their card has a warm tan background, a dashed brown border and a dashed brown ring around the photo, plus a brown "IN-LAW" badge on the corner. Their relationship line ("Spouse / partner", "Parent-in-law", "1st cousin-in-law") is brown too.
+3. Blood relatives keep a white card with a solid green border and a solid green photo ring. You have the thickest green border.
+4. Spouses are joined by a solid double brown line with two linked rings in the middle. It is never a parent line.
+5. Each family's line goes from the middle of the parents straight to their own children, on its own level, so a spouse never looks like the child of their partner's parents. The line down to an in-law from their own parents is dashed brown.
+6. A legend in the corner of the tree explains the colors.
+
 **How it's built**
 1. The website is a React app hosted for free on GitHub Pages.
 2. Accounts, data and photos live in Firebase (Google's app backend): Firebase Authentication for Google and Apple sign-in, Firestore as the database, and Firebase Storage for photos.
