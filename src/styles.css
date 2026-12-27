@@ -8,6 +8,7 @@
   --accent-soft: #e3efe8;
   --blood: #2f6b4f;
   --inlaw: #8a5a2b;
+  --inlaw-soft: #fbf1e6;
   --danger: #a33a2a;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: var(--ink);
@@ -64,18 +65,33 @@ main { flex: 1; min-height: 0; overflow: auto; }
 .canvas-controls { position: absolute; left: 16px; bottom: 16px; display: flex; gap: 6px; }
 .canvas-controls button { min-width: 36px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
 
-.edge { fill: none; stroke: #8b948f; stroke-width: 2; }
-.edge-partner { stroke: var(--inlaw); stroke-dasharray: 4 3; }
-.edge.dim { opacity: 0.35; }
+.edge { fill: none; stroke: #7d8a83; stroke-width: 2; }
+.tone-inlaw .edge-child { stroke: var(--inlaw); stroke-dasharray: 6 4; }
+.edge-partner { stroke: var(--inlaw); stroke-width: 2.5; }
+.edge-group.dim { opacity: 0.35; }
+.spouse-marker circle { fill: none; stroke: var(--inlaw); stroke-width: 2; }
+.spouse-marker .spouse-marker-bg { fill: var(--panel); stroke: var(--inlaw); stroke-width: 1.5; }
 .person { cursor: pointer; }
 .person rect { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
-.person.kind-self rect { stroke: var(--accent); stroke-width: 3; }
-.person.kind-blood rect { stroke: var(--blood); }
-.person.kind-inlaw rect, .person.kind-partner rect, .person.kind-relativePartner rect { stroke: var(--inlaw); }
+.person.kind-self > rect { stroke: var(--accent); stroke-width: 3; }
+/* In-law rule: anyone who married in (spouse, in-laws, relatives' partners)
+   gets a warm tinted card, a dashed brown border, a brown photo ring and an
+   IN-LAW badge. Blood family stays white with a solid green border. */
+.person.blood-line rect { stroke: var(--blood); stroke-width: 2; }
+.person.married-in > rect { fill: var(--inlaw-soft); stroke: var(--inlaw); stroke-width: 2; stroke-dasharray: 7 4; }
+.person.married-in .avatar-bg { fill: #f3e3d1; }
+.person.married-in .initials { fill: var(--inlaw); }
+.person .avatar-ring { fill: none; stroke: var(--blood); stroke-width: 2.5; }
+.person.married-in .avatar-ring { stroke: var(--inlaw); stroke-dasharray: 4 3; }
+.person.kind-connector .avatar-ring { stroke: var(--line); }
+.inlaw-badge rect { fill: var(--inlaw); stroke: none; }
+.inlaw-badge text { fill: white; font-size: 9.5px; font-weight: 700; letter-spacing: .06em; }
+.person.married-in .label { fill: var(--inlaw); }
 .person.kind-connector { opacity: 0.45; }
-.person.kind-connector rect { stroke-dasharray: 5 4; }
-.person.deceased rect { fill: #efece5; }
-.person.selected rect { stroke: #1d4ed8; stroke-width: 3; }
+.person.kind-connector > rect { stroke-dasharray: 5 4; }
+.person.deceased > rect { fill: #efece5; }
+.person.married-in.deceased > rect { fill: #f2e6d8; }
+.person.selected > rect { stroke: #1d4ed8; stroke-width: 3; }
 .person .avatar-bg { fill: var(--accent-soft); }
 .person .initials { font-size: 15px; font-weight: 600; fill: var(--accent); }
 .person .name { font-size: 13px; font-weight: 600; fill: var(--ink); }
@@ -184,3 +200,19 @@ main { flex: 1; min-height: 0; overflow: auto; }
 .sheet-handle span { width: 40px; height: 5px; border-radius: 3px; background: var(--line); }
 .panel.sheet .person-head { padding-right: 36px; }
 .panel.sheet .row { flex-direction: column; align-items: stretch; }
+
+.legend { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 4px; background: rgba(255,255,255,.92); border: 1px solid var(--line);
+  border-radius: 10px; padding: 8px 10px; font-size: 12px; pointer-events: none; }
+.legend span { display: flex; align-items: center; gap: 6px; }
+.sw { display: inline-block; width: 18px; height: 12px; border-radius: 3px; background: white; border: 2px solid var(--blood); }
+.sw-self { border-width: 3px; }
+.sw-inlaw { background: var(--inlaw-soft); border: 2px dashed var(--inlaw); }
+.sw-spouse { height: 7px; border: none; border-top: 2px solid var(--inlaw); border-bottom: 2px solid var(--inlaw); border-radius: 0; background: none; }
+.sw-connector { border: 2px dashed var(--line); opacity: .7; }
+.panel .kinship.married-in { color: var(--inlaw); }
+@media (max-width: 699px) {
+  .legend { top: 8px; bottom: auto; left: 8px; right: 8px; flex-direction: row; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; padding: 6px 8px; }
+  .with-panel .legend { display: none; }
+}
+.inlaw-chip { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; letter-spacing: .05em; color: white; background: var(--inlaw); border-radius: 99px; padding: 1px 8px; vertical-align: middle; }

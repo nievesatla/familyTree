@@ -55,6 +55,15 @@ export type VisibleKind =
   | 'relativePartner'
   | 'connector';
 
+/**
+ * In-law styling rule: your partner, your partner's relatives, and the
+ * partners of your blood relatives all married into (or were born outside)
+ * your bloodline, so they are drawn as in-laws.
+ */
+export function isMarriedIn(kind: VisibleKind): boolean {
+  return kind === 'partner' || kind === 'inlaw' || kind === 'relativePartner';
+}
+
 export interface VisiblePerson {
   id: string;
   generation: number; // 0 = your generation, -1 = parents, +1 = children
@@ -195,7 +204,7 @@ export function computeVisibility(
   const partners = [...(graph.nodes.get(selfId)?.partners ?? [])];
   for (const partner of partners) {
     if (!visible.has(partner)) {
-      visible.set(partner, { id: partner, generation: 0, kind: 'partner', label: 'Partner' });
+      visible.set(partner, { id: partner, generation: 0, kind: 'partner', label: 'Spouse / partner' });
     }
     const ancestors = walk(graph, partner, rules.inLawAncestorsShown, up(graph));
     for (const [id, d] of ancestors.depth) {
