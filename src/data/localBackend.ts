@@ -6,7 +6,7 @@ import { blobToDataUrl, resizeImage } from '../lib/image';
 import type { AppUser, Invite, Member, Person, PersonLink, Relationship, Tree, UserProfile } from '../lib/types';
 import { cleanPerson, fullName, INVITE_DAYS, relationshipId, splitName, type Backend, type FamilySnapshot } from './backend';
 
-const STORAGE_KEY = 'familytree:test-mode:v1';
+const STORAGE_KEY = 'familytree:test-mode:v2';
 
 interface Db {
   currentUid: string;
@@ -335,21 +335,21 @@ export function sampleFamily(): Db {
   // Reyes family tree (Jordan's).
   const R = 'reyes';
   tree(R, 'Reyes family', 'jordan');
-  add(R, 'jordan', 'Jordan', 'Reyes', 'Queens, New York', true, 'jordan');
-  add(R, 'maya', 'Maya', 'Chen', 'Queens, New York');
+  add(R, 'jordan', 'Jordan', 'Reyes', 'Queens, New York, United States', true, 'jordan');
+  add(R, 'maya', 'Maya', 'Chen', 'Queens, New York, United States');
   partners(R, 'jordan', 'maya');
-  add(R, 'sofia', 'Sofia', 'Reyes', 'Queens, New York');
+  add(R, 'sofia', 'Sofia', 'Reyes', 'Queens, New York, United States');
   parent(R, 'jordan', 'sofia');
   parent(R, 'maya', 'sofia');
   add(R, 'luis', 'Luis', 'Reyes', 'San Juan, Puerto Rico');
   add(R, 'elena', 'Elena', 'Ortiz', 'San Juan, Puerto Rico');
   partners(R, 'luis', 'elena');
   for (const kid of ['jordan', 'ana']) {
-    if (kid === 'ana') add(R, 'ana', 'Ana', 'Reyes', 'Miami, Florida');
+    if (kid === 'ana') add(R, 'ana', 'Ana', 'Reyes', 'Miami, Florida, United States');
     parent(R, 'luis', kid);
     parent(R, 'elena', kid);
   }
-  add(R, 'leo', 'Leo', 'Reyes', 'Miami, Florida');
+  add(R, 'leo', 'Leo', 'Reyes', 'Miami, Florida, United States');
   parent(R, 'ana', 'leo');
   // Dad's side.
   add(R, 'miguel', 'Miguel', 'Reyes', 'Ponce, Puerto Rico', false);
@@ -362,7 +362,7 @@ export function sampleFamily(): Db {
   }
   add(R, 'carmen', 'Carmen', 'Díaz', 'Ponce, Puerto Rico');
   partners(R, 'tomas', 'carmen');
-  add(R, 'diego', 'Diego', 'Reyes', 'Orlando, Florida');
+  add(R, 'diego', 'Diego', 'Reyes', 'Orlando, Florida, United States');
   parent(R, 'tomas', 'diego');
   parent(R, 'carmen', 'diego');
   // Mom's side.
@@ -376,29 +376,29 @@ export function sampleFamily(): Db {
   parent(R, 'rafael', 'miguel');
   add(R, 'ines', 'Inés', 'Reyes', 'Ponce, Puerto Rico', false);
   parent(R, 'rafael', 'ines');
-  add(R, 'pablo', 'Pablo', 'Vega', 'Bronx, New York', false);
+  add(R, 'pablo', 'Pablo', 'Vega', 'Bronx, New York, United States', false);
   parent(R, 'ines', 'pablo');
-  add(R, 'clara', 'Clara', 'Vega', 'Bronx, New York');
+  add(R, 'clara', 'Clara', 'Vega', 'Bronx, New York, United States');
   parent(R, 'pablo', 'clara');
   // Great-great-grandfather (shared with a 3rd cousin) and the 3rd cousin.
   add(R, 'antonio', 'Antonio', 'Reyes', 'Ponce, Puerto Rico', false);
   parent(R, 'antonio', 'rafael');
   add(R, 'teresa', 'Teresa', 'Reyes', 'Ponce, Puerto Rico', false);
   parent(R, 'antonio', 'teresa');
-  add(R, 'marta', 'Marta', 'Luna', 'Chicago, Illinois', false);
+  add(R, 'marta', 'Marta', 'Luna', 'Chicago, Illinois, United States', false);
   parent(R, 'teresa', 'marta');
-  add(R, 'hector', 'Héctor', 'Luna', 'Chicago, Illinois');
+  add(R, 'hector', 'Héctor', 'Luna', 'Chicago, Illinois, United States');
   parent(R, 'marta', 'hector');
-  add(R, 'nora', 'Nora', 'Luna', 'Chicago, Illinois', true, 'nora');
+  add(R, 'nora', 'Nora', 'Luna', 'Chicago, Illinois, United States', true, 'nora');
   parent(R, 'hector', 'nora');
   // One more generation up: a 4th cousin, hidden from Jordan.
-  add(R, 'francisco', 'Francisco', 'Reyes', 'Spain', false);
+  add(R, 'francisco', 'Francisco', 'Reyes', 'Seville, Spain', false);
   parent(R, 'francisco', 'antonio');
-  add(R, 'isabel', 'Isabel', 'Reyes', 'Spain', false);
+  add(R, 'isabel', 'Isabel', 'Reyes', 'Seville, Spain', false);
   parent(R, 'francisco', 'isabel');
-  add(R, 'ramon', 'Ramón', 'Mora', 'Spain', false);
+  add(R, 'ramon', 'Ramón', 'Mora', 'Seville, Spain', false);
   parent(R, 'isabel', 'ramon');
-  add(R, 'alba', 'Alba', 'Mora', 'Spain', false);
+  add(R, 'alba', 'Alba', 'Mora', 'Seville, Spain', false);
   parent(R, 'ramon', 'alba');
   add(R, 'jaime', 'Jaime', 'Mora', 'Madrid, Spain');
   parent(R, 'alba', 'jaime');
@@ -408,26 +408,26 @@ export function sampleFamily(): Db {
   // Chen family tree (Maya's), linked to the Reyes tree at Maya.
   const C = 'chen';
   tree(C, 'Chen family', 'maya');
-  add(C, 'maya', 'Maya', 'Chen', 'Queens, New York', true, 'maya');
-  add(C, 'wei', 'Wei', 'Chen', 'Vancouver, Canada');
-  add(C, 'grace', 'Grace', 'Chen', 'Vancouver, Canada');
+  add(C, 'maya', 'Maya', 'Chen', 'Queens, New York, United States', true, 'maya');
+  add(C, 'wei', 'Wei', 'Chen', 'Vancouver, British Columbia, Canada');
+  add(C, 'grace', 'Grace', 'Chen', 'Vancouver, British Columbia, Canada');
   partners(C, 'wei', 'grace');
   for (const kid of ['maya', 'ben']) {
-    if (kid === 'ben') add(C, 'ben', 'Ben', 'Chen', 'Seattle, Washington');
+    if (kid === 'ben') add(C, 'ben', 'Ben', 'Chen', 'Seattle, Washington, United States');
     parent(C, 'wei', kid);
     parent(C, 'grace', kid);
   }
-  add(C, 'lily', 'Lily', 'Chen', 'Seattle, Washington');
+  add(C, 'lily', 'Lily', 'Chen', 'Seattle, Washington, United States');
   parent(C, 'ben', 'lily');
-  add(C, 'henry', 'Henry', 'Chen', 'Hong Kong', false);
-  add(C, 'ruth', 'Ruth', 'Chen', 'Vancouver, Canada');
+  add(C, 'henry', 'Henry', 'Chen', 'Kowloon, Hong Kong', false);
+  add(C, 'ruth', 'Ruth', 'Chen', 'Vancouver, British Columbia, Canada');
   partners(C, 'henry', 'ruth');
   parent(C, 'henry', 'wei');
   parent(C, 'ruth', 'wei');
-  add(C, 'amy', 'Amy', 'Chen', 'Toronto, Canada');
+  add(C, 'amy', 'Amy', 'Chen', 'Toronto, Ontario, Canada');
   parent(C, 'henry', 'amy');
   parent(C, 'ruth', 'amy');
-  add(C, 'kevin', 'Kevin', 'Lam', 'Toronto, Canada');
+  add(C, 'kevin', 'Kevin', 'Lam', 'Toronto, Ontario, Canada');
   parent(C, 'amy', 'kevin');
 
   d.links.l1 = {

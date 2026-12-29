@@ -115,6 +115,7 @@ main { flex: 1; min-height: 0; overflow: auto; }
 .add-box { border-top: 1px dashed var(--line); padding-top: 8px; }
 .person-form { display: flex; flex-direction: column; gap: 10px; }
 .person-form label.invalid input { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+.field-hint { display: block; color: var(--muted); font-size: 13px; font-weight: normal; margin-top: 4px; }
 .field-error { display: block; color: var(--danger); font-size: 13px; font-weight: normal; margin-top: 4px; }
 .living { border: none; padding: 0; display: flex; gap: 16px; }
 .status.pending { color: var(--inlaw); }
@@ -235,3 +236,5 @@ main { flex: 1; min-height: 0; overflow: auto; }
 .person-search .suggestions li .reason { color: var(--danger); }
 .person-search .suggestions li.empty { color: var(--muted); cursor: default; }
 .person-search .suggestions li.add-new { color: var(--accent); font-weight: 600; border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; }
+.person-form label.invalid .place-search input { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+.place-search { margin-top: 4px; }

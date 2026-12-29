@@ -1,19 +1,23 @@
 import { useState, type FormEvent } from 'react';
 import type { PersonInput } from '../lib/types';
-import { NAME_MAX, PLACE_MAX, checkPerson, tidy, type PersonErrors } from '../lib/validation';
+import { checkPlaceFormat, searchPlaces } from '../lib/places';
+import { NAME_MAX, checkPerson, tidy, type PersonErrors } from '../lib/validation';
+import { PlaceSearch } from './PlaceSearch';
 
 interface Props {
   initial?: Partial<PersonInput>;
   submitLabel: string;
   onSubmit: (input: PersonInput) => Promise<void>;
   onCancel?: () => void;
+  /** Place lookup, swappable in tests. */
+  placeSearch?: typeof searchPlaces;
 }
 
 export const EMPTY_PERSON: PersonInput = { firstName: '', lastName: '', livedIn: '', isLiving: true };
 
 type Field = keyof PersonErrors;
 
-export function PersonForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
+export function PersonForm({ initial, submitLabel, onSubmit, onCancel, placeSearch }: Props) {
   const [start] = useState<PersonInput>({ ...EMPTY_PERSON, ...initial });
   const [form, setForm] = useState<PersonInput>(start);
   const [busy, setBusy] = useState(false);
@@ -23,7 +27,10 @@ export function PersonForm({ initial, submitLabel, onSubmit, onCancel }: Props) 
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [submitted, setSubmitted] = useState(false);
 
-  const errors = checkPerson(form);
+  // A place saved earlier in the right form counts as confirmed; anything
+  // typed since has to be picked from the real-place suggestions.
+  const [placeConfirmed, setPlaceConfirmed] = useState(() => !start.livedIn || !checkPlaceFormat(start.livedIn));
+  const errors = checkPerson(form, placeConfirmed);
   const shown = (f: Field) => ((touched[f] || submitted) && errors[f]) || null;
   const set = <K extends keyof PersonInput>(key: K, value: PersonInput[K]) => setForm((f) => ({ ...f, [key]: value }));
   const blur = (f: Field) => {
@@ -76,11 +83,34 @@ export function PersonForm({ initial, submitLabel, onSubmit, onCancel }: Props) 
         {field('firstName', 'First name', { maxLength: NAME_MAX, autoFocus: true, autoComplete: 'off' })}
         {field('lastName', 'Last name', { maxLength: NAME_MAX, autoComplete: 'off' })}
       </div>
-      {field('livedIn', 'Generally where they lived (optional)', {
-        maxLength: PLACE_MAX,
-        placeholder: 'e.g. Ponce, Puerto Rico',
-        autoComplete: 'off',
-      })}
+      <label className={shown('livedIn') ? 'invalid' : undefined}>
+        Generally where they lived (optional)
+        <PlaceSearch
+          value={form.livedIn}
+          search={placeSearch}
+          invalid={!!shown('livedIn')}
+          describedBy={shown('livedIn') ? 'livedIn-error' : 'livedIn-hint'}
+          onType={(text) => {
+            set('livedIn', text);
+            setPlaceConfirmed(!text.trim());
+          }}
+          onPick={(label) => {
+            set('livedIn', label);
+            setPlaceConfirmed(true);
+            setTouched((t) => ({ ...t, livedIn: true }));
+          }}
+          onBlur={() => blur('livedIn')}
+        />
+        {shown('livedIn') ? (
+          <span className="field-error" id="livedIn-error" role="alert">
+            {shown('livedIn')}
+          </span>
+        ) : (
+          <span className="field-hint" id="livedIn-hint">
+            Pick from the suggestions. Saved as City, Country or City, State, Country.
+          </span>
+        )}
+      </label>
       <fieldset className="living">
         <legend>Status</legend>
         <label className="inline">

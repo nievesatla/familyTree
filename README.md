@@ -77,6 +77,10 @@ To make sign-in work from the Home Screen icon too, also serve the site from Fir
 
 `<project-id>.web.app` is on Firebase's authorized domains by default. Pushing to `main` then deploys both copies; add the `web.app` address to the Home Screen.
 
+### Where people lived
+
+The place box only takes real places, picked from suggestions as you type. They come from OpenStreetMap through the free Photon service (`photon.komoot.io`, no key needed), and each is saved as `City, Country`, `State, Country` or `City, State, Country` (the state is included for the United States, Canada, Mexico, Brazil, Australia and India). The app also checks the shape and that the last part is a real country, using the country names built into the browser, so a place typed by hand can't be saved.
+
 ## How it's put together
 
 - `src/lib/` is the pure, tested logic: `graph.ts` merges trees into one family graph (linked records and your own records become one person), `kinship.ts` works out who you can see and what they are to you, `layout.ts` places people in generation rows.

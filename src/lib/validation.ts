@@ -1,3 +1,4 @@
+import { checkPlaceFormat } from './places';
 import type { PersonInput, Relationship } from './types';
 
 /**
@@ -14,8 +15,6 @@ export const tidy = (s: string) => s.replace(/\s+/g, ' ').trim();
 // Letters in any language (including accents), plus the marks names use:
 // spaces, hyphens, apostrophes and periods (Mary-Kate, O'Brien, Jr.).
 const NAME_RE = /^[\p{L}\p{M}][\p{L}\p{M} .'’-]*$/u;
-// Places also allow commas, digits, parentheses and slashes: "Ponce, Puerto Rico", "Queens (NY)".
-const PLACE_RE = /^[\p{L}\p{M}\p{N} .,'’()/&-]+$/u;
 
 export function checkName(value: string, label: 'First name' | 'Last name'): string | null {
   const v = tidy(value);
@@ -30,17 +29,17 @@ export function checkName(value: string, label: 'First name' | 'Last name'): str
 export function checkPlace(value: string): string | null {
   const v = tidy(value);
   if (!v) return null; // optional
-  if (v.length < 2) return 'Place needs at least 2 characters, like a town or country.';
   if (v.length > PLACE_MAX) return `Place can be at most ${PLACE_MAX} characters.`;
-  if (!/\p{L}/u.test(v)) return 'Place needs a name, not only numbers or symbols.';
-  if (!PLACE_RE.test(v)) return 'Place can use letters, numbers, spaces and , . - \' ( ) / &.';
-  if (/^[,.\-/&]|[,\-/&]$/.test(v)) return 'Place starts or ends with a stray mark.';
-  return null;
+  return checkPlaceFormat(v);
 }
 
 export type PersonErrors = Partial<Record<'firstName' | 'lastName' | 'livedIn', string>>;
 
-export function checkPerson(input: PersonInput): PersonErrors {
+/**
+ * `placeConfirmed` is false while a typed place hasn't been picked from the
+ * real-place suggestions (and wasn't already saved in the right form).
+ */
+export function checkPerson(input: PersonInput, placeConfirmed = true): PersonErrors {
   const errors: PersonErrors = {};
   const first = checkName(input.firstName, 'First name');
   const last = checkName(input.lastName, 'Last name');
@@ -48,6 +47,7 @@ export function checkPerson(input: PersonInput): PersonErrors {
   if (first) errors.firstName = first;
   if (last) errors.lastName = last;
   if (place) errors.livedIn = place;
+  else if (tidy(input.livedIn) && !placeConfirmed) errors.livedIn = 'Pick the place from the suggestions, so we know it’s a real place.';
   return errors;
 }
 
