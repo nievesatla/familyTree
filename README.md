@@ -63,6 +63,19 @@ Status (Dec 29): Firebase project, Firestore, Storage, Google sign-in, the autho
    ```
 8. **GitHub Pages:** repo Settings > Pages > Source: GitHub Actions. Pushing to `main` runs the tests and deploys to `https://<your-github-username>.github.io/<repo-name>/`, for this repo `https://nievesatla.github.io/familyTree/`. The build uses relative paths, so it also works on a custom domain without changes.
 
+### Signing in on iPhone
+
+iPhone Safari keeps each site's storage separate. Firebase's sign-in helper lives on `<project>.firebaseapp.com`, a different site from `nievesatla.github.io`, so the app signs in with a popup, which works in Safari. A site opened from the Home Screen icon has no real popups, so there the sign-in page says to open Safari instead. If the popup is blocked, the app falls back to a full-page redirect.
+
+To make sign-in work from the Home Screen icon too, also serve the site from Firebase Hosting at `https://<project-id>.web.app`. There the helper is on the same site as the app, so the app uses a redirect, which works everywhere. The workflow deploys that copy automatically once these are done:
+
+1. **Service account:** in Google Cloud console > IAM & Admin > Service accounts (pick the Firebase project), create one with the roles Firebase Hosting Admin, Firebase Authentication Admin, API Keys Viewer and Cloud Run Viewer. Under Keys, add a JSON key.
+2. **Repo secret:** Settings > Secrets and variables > Actions > Secrets > New repository secret, named `FIREBASE_SERVICE_ACCOUNT`, with the whole JSON file as its value.
+3. **Google redirect address:** Google Cloud console > APIs & Services > Credentials > the "Web client (auto created by Google Service)" > Authorized redirect URIs > add `https://<project-id>.web.app/__/auth/handler`.
+4. **Apple (later):** add the same `.../__/auth/handler` address and the `web.app` domain to the Apple Services ID.
+
+`<project-id>.web.app` is on Firebase's authorized domains by default. Pushing to `main` then deploys both copies; add the `web.app` address to the Home Screen.
+
 ## How it's put together
 
 - `src/lib/` is the pure, tested logic: `graph.ts` merges trees into one family graph (linked records and your own records become one person), `kinship.ts` works out who you can see and what they are to you, `layout.ts` places people in generation rows.

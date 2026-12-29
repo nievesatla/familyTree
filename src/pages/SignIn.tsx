@@ -1,7 +1,13 @@
 import { useAuth } from '../auth/AuthContext';
+import { HOME_SCREEN_MESSAGE, chooseSignInMethod, isHomeScreenApp } from '../auth/signInMethod';
+
+const authDomain = import.meta.env.VITE_FIREBASE_AUTH_DOMAIN as string | undefined;
 
 export function SignIn() {
   const { signInWithGoogle, signInWithApple, error } = useAuth();
+  const unsupported =
+    typeof window !== 'undefined' &&
+    chooseSignInMethod({ authDomain, host: window.location.host, homeScreenApp: isHomeScreenApp() }) === 'unsupported';
   return (
     <div className="center-page">
       <div className="card signin">
@@ -13,6 +19,7 @@ export function SignIn() {
         <button className="provider apple" onClick={signInWithApple}>
           Continue with Apple
         </button>
+        {unsupported && !error ? <p className="hint">{HOME_SCREEN_MESSAGE}</p> : null}
         {error ? <p className="error">{error}</p> : null}
       </div>
     </div>
