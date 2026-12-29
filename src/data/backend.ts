@@ -11,6 +11,7 @@ import type {
   Tree,
   UserProfile,
 } from '../lib/types';
+import { tidy } from '../lib/validation';
 
 /**
  * Everything the screens can change. Two implementations: Firestore
@@ -76,9 +77,9 @@ export const fullName = (p: Pick<Person, 'firstName' | 'lastName'>) => `${p.firs
 
 export function cleanPerson(input: PersonInput) {
   return {
-    firstName: input.firstName.trim(),
-    lastName: input.lastName.trim(),
-    livedIn: input.livedIn.trim(),
+    firstName: tidy(input.firstName),
+    lastName: tidy(input.lastName),
+    livedIn: tidy(input.livedIn),
     isLiving: input.isLiving,
   };
 }

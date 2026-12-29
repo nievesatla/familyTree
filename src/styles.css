@@ -114,6 +114,8 @@ main { flex: 1; min-height: 0; overflow: auto; }
 .photo.placeholder.small { width: 40px; height: 40px; font-size: 18px; }
 .add-box { border-top: 1px dashed var(--line); padding-top: 8px; }
 .person-form { display: flex; flex-direction: column; gap: 10px; }
+.person-form label.invalid input { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+.field-error { display: block; color: var(--danger); font-size: 13px; font-weight: normal; margin-top: 4px; }
 .living { border: none; padding: 0; display: flex; gap: 16px; }
 .status.pending { color: var(--inlaw); }
 .status.accepted { color: var(--accent); }
