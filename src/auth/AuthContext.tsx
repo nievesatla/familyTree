@@ -1,9 +1,19 @@
-import { GoogleAuthProvider, OAuthProvider, onAuthStateChanged, signInWithPopup, signOut as fbSignOut } from 'firebase/auth';
+import {
+  GoogleAuthProvider,
+  OAuthProvider,
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut as fbSignOut,
+  type AuthProvider as FirebaseProvider,
+} from 'firebase/auth';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { firestoreBackend } from '../data/firestoreBackend';
 import { useCurrentTestUser } from '../data/localBackend';
 import { firebaseAuth, isTestMode } from '../firebase';
 import type { AppUser, UserProfile } from '../lib/types';
+import { HOME_SCREEN_MESSAGE, chooseSignInMethod, friendlyAuthError, isHomeScreenApp } from './signInMethod';
 
 interface AuthState {
   user: AppUser | null;
@@ -42,6 +52,11 @@ function FirebaseAuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  // Finish a redirect sign-in, and show its error if it failed.
+  useEffect(() => {
+    getRedirectResult(firebaseAuth()).catch((e) => setError(friendlyAuthError(e)));
+  }, []);
+
   const run = async (fn: () => Promise<unknown>) => {
     setError(null);
     try {
@@ -49,26 +64,41 @@ function FirebaseAuthProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       const code = (e as { code?: string }).code;
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
-      setError(e instanceof Error ? e.message : String(e));
+      setError(friendlyAuthError(e));
     }
   };
+
+  const signInWith = (provider: FirebaseProvider) =>
+    run(async () => {
+      const auth = firebaseAuth();
+      const method = chooseSignInMethod({
+        authDomain: auth.app.options.authDomain,
+        host: window.location.host,
+        homeScreenApp: isHomeScreenApp(),
+      });
+      if (method === 'unsupported') throw new Error(HOME_SCREEN_MESSAGE);
+      if (method === 'redirect') return signInWithRedirect(auth, provider);
+      try {
+        await signInWithPopup(auth, provider);
+      } catch (e) {
+        // Only fall back to a full-page redirect when the browser blocked the popup.
+        if ((e as { code?: string }).code === 'auth/popup-blocked') return signInWithRedirect(auth, provider);
+        throw e;
+      }
+    });
 
   const value: AuthState = {
     user,
     profile,
     loading,
     error,
-    signInWithGoogle: () =>
-      run(async () => {
-        await signInWithPopup(firebaseAuth(), new GoogleAuthProvider());
-      }),
-    signInWithApple: () =>
-      run(async () => {
-        const provider = new OAuthProvider('apple.com');
-        provider.addScope('email');
-        provider.addScope('name');
-        await signInWithPopup(firebaseAuth(), provider);
-      }),
+    signInWithGoogle: () => signInWith(new GoogleAuthProvider()),
+    signInWithApple: () => {
+      const provider = new OAuthProvider('apple.com');
+      provider.addScope('email');
+      provider.addScope('name');
+      return signInWith(provider);
+    },
     signOut: () =>
       run(async () => {
         await fbSignOut(firebaseAuth());

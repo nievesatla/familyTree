@@ -64,3 +64,46 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Optional second copy of the site on Firebase Hosting, at
+  # https://<project-id>.web.app. There the sign-in helper is on the same site
+  # as the app, so sign-in also works from the iPhone Home Screen icon.
+  # Runs only once the FIREBASE_SERVICE_ACCOUNT secret is added (see README).
+  firebase-hosting:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      HAS_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+      PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID || secrets.VITE_FIREBASE_PROJECT_ID }}
+    steps:
+      - name: Check for the Firebase Hosting secret
+        run: |
+          if [ "$HAS_SERVICE_ACCOUNT" != "true" ]; then
+            echo "::notice::FIREBASE_SERVICE_ACCOUNT isn't set, so only the GitHub Pages copy was deployed."
+          fi
+      - if: env.HAS_SERVICE_ACCOUNT == 'true'
+        uses: actions/checkout@v4
+      - if: env.HAS_SERVICE_ACCOUNT == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: env.HAS_SERVICE_ACCOUNT == 'true'
+        run: npm ci && npm run build
+        env:
+          VITE_TEST_MODE: ${{ vars.VITE_TEST_MODE }}
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY || secrets.VITE_FIREBASE_API_KEY }}
+          # Same-site sign-in helper: Firebase Hosting serves /__/auth/ itself.
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ format('{0}.web.app', vars.VITE_FIREBASE_PROJECT_ID || secrets.VITE_FIREBASE_PROJECT_ID) }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID || secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET || secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID || secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID || secrets.VITE_FIREBASE_APP_ID }}
+      - if: env.HAS_SERVICE_ACCOUNT == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ env.PROJECT_ID }}
+          channelId: live
