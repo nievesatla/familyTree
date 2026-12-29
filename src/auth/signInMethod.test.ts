@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseSignInMethod, friendlyAuthError } from './signInMethod';
+import { chooseSignInMethod, friendlyAuthError, isAppleSignInEnabled } from './signInMethod';
 
 describe('chooseSignInMethod', () => {
   it('uses a redirect when the sign-in helper is on this same site', () => {
@@ -24,5 +24,15 @@ describe('friendlyAuthError', () => {
 
   it('explains an unauthorized domain', () => {
     expect(friendlyAuthError(Object.assign(new Error('x'), { code: 'auth/unauthorized-domain' }))).toMatch(/Authorized domains/);
+  });
+});
+
+describe('isAppleSignInEnabled', () => {
+  it('stays hidden unless the setting is true', () => {
+    expect(isAppleSignInEnabled(undefined)).toBe(false);
+    expect(isAppleSignInEnabled('')).toBe(false);
+    expect(isAppleSignInEnabled('false')).toBe(false);
+    expect(isAppleSignInEnabled('true')).toBe(true);
+    expect(isAppleSignInEnabled(' TRUE ')).toBe(true);
   });
 });
