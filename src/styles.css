@@ -219,3 +219,19 @@ main { flex: 1; min-height: 0; overflow: auto; }
   .with-panel .legend { display: none; }
 }
 .inlaw-chip { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; letter-spacing: .05em; color: white; background: var(--inlaw); border-radius: 99px; padding: 1px 8px; vertical-align: middle; }
+
+/* Type-to-search for people */
+.person-search { position: relative; flex: 1; min-width: 0; }
+.person-search .search-field { position: relative; }
+.person-search input { width: 100%; box-sizing: border-box; padding-right: 36px; }
+.person-search input::-webkit-search-cancel-button { display: none; }
+.person-search .clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: var(--muted); min-height: 32px; min-width: 32px; padding: 0; }
+.person-search .suggestions { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; margin: 0; padding: 4px; list-style: none; background: white; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12); max-height: 320px; overflow-y: auto; }
+.person-search .suggestions li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 8px; cursor: pointer; min-height: 44px; box-sizing: border-box; justify-content: center; }
+.person-search .suggestions li.active { background: var(--accent-soft); }
+.person-search .suggestions li .name { font-weight: 600; }
+.person-search .suggestions li .detail { font-size: 13px; color: var(--muted); }
+.person-search .suggestions li.disabled { cursor: default; opacity: 0.6; background: none; }
+.person-search .suggestions li .reason { color: var(--danger); }
+.person-search .suggestions li.empty { color: var(--muted); cursor: default; }
+.person-search .suggestions li.add-new { color: var(--accent); font-weight: 600; border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; }
