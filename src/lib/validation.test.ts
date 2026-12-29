@@ -18,21 +18,24 @@ describe('names', () => {
 });
 
 describe('places', () => {
-  it('accepts common places and allows blank', () => {
-    for (const p of ['', 'Ponce, Puerto Rico', 'Queens (NY)', 'St. Paul', 'Astoria, Queens, NY 11105', 'Trinidad & Tobago'])
-      expect(checkPlace(p), p).toBeNull();
+  it('accepts blank and City, Country forms', () => {
+    for (const p of ['', 'Ponce, Puerto Rico', 'Queens, New York, United States', 'Ontario, Canada']) expect(checkPlace(p), p).toBeNull();
   });
-  it('rejects junk', () => {
-    expect(checkPlace('x')).toMatch(/at least 2/);
-    expect(checkPlace('12345')).toMatch(/needs a name/);
-    expect(checkPlace('Ponce; DROP')).toMatch(/can use/);
-    expect(checkPlace('Ponce,')).toMatch(/stray/);
+  it('rejects numbers, missing countries and made-up places', () => {
+    expect(checkPlace('12345')).toMatch(/City, Country/);
+    expect(checkPlace('Queens, New York')).toMatch(/isn’t a country/);
+    expect(checkPlace('Astoria, NY 11105, United States')).toMatch(/numbers/);
     expect(checkPlace('a'.repeat(101))).toMatch(/at most 100/);
+  });
+  it('asks for a pick from the suggestions when the place was typed by hand', () => {
+    const input = { firstName: 'Ana', lastName: 'Reyes', livedIn: 'Gotham, United States', isLiving: true };
+    expect(checkPerson(input, false).livedIn).toMatch(/suggestions/);
+    expect(checkPerson(input, true).livedIn).toBeUndefined();
   });
 });
 
 it('checkPerson collects every field error and tidy collapses spaces', () => {
-  expect(checkPerson({ firstName: '', lastName: 'Chen2', livedIn: '!', isLiving: true })).toEqual({
+  expect(checkPerson({ firstName: '', lastName: 'Chen2', livedIn: 'Spain', isLiving: true })).toEqual({
     firstName: expect.any(String),
     lastName: expect.any(String),
     livedIn: expect.any(String),

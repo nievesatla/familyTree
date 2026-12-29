@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildGraph } from '../lib/graph';
 import { computeVisibility } from '../lib/kinship';
+import { checkPlace } from '../lib/validation';
 import { localBackend, resetTestData, sampleFamily, switchTestUser } from './localBackend';
 
 describe('test-mode sample family', () => {
@@ -8,6 +9,10 @@ describe('test-mode sample family', () => {
   const graph = buildGraph(Object.values(d.people), Object.values(d.relationships), Object.values(d.links), 'reyes');
   const viewFrom = (key: string) => computeVisibility(graph, graph.canonical(key)!);
   const kindIn = (vis: ReturnType<typeof viewFrom>, key: string) => vis.get(graph.canonical(key)!)?.kind;
+
+  it('writes every sample place as City, Country or City, State, Country', () => {
+    for (const p of Object.values(d.people)) expect(checkPlace(p.livedIn), `${p.firstName}: ${p.livedIn}`).toBeNull();
+  });
 
   it("shows Jordan's window: 3rd cousin in, 4th cousin out", () => {
     const vis = viewFrom('reyes/jordan');
