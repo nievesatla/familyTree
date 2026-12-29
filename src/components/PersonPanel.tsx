@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { fullName } from '../data/backend';
 import { api } from '../data/useFamilyData';
 import { personKey, type Person, type PersonLink, type Relationship, type Tree } from '../lib/types';
+import { checkRelationship } from '../lib/validation';
 import { PersonForm } from './PersonForm';
 
 interface Props {
@@ -174,6 +175,15 @@ export function PersonPanel(props: Props) {
   );
 
   const candidates = [...visibleInTree.values()].filter((p) => p.id !== person.id);
+  const nameOf = (id: string) => {
+    const p = treePeople.find((x) => x.id === id);
+    return p ? fullName(p) : 'This person';
+  };
+  const relationProblem = (kind: AddKind, otherId: string) =>
+    checkRelationship(kind, person.id, otherId, treeRelationships, nameOf);
+  // Adding a brand-new parent is blocked once there are already two.
+  const newPersonProblem = adding === 'parent' ? relationProblem('parent', '__new__') : null;
+  const existingProblem = adding && existingId ? relationProblem(adding, existingId) : null;
 
   return (
     <PanelFrame mode={props.mode} title={fullName(person)} forceExpanded={editing || adding !== null} onClose={props.onClose}>
@@ -269,7 +279,11 @@ export function PersonPanel(props: Props) {
               </button>
             ))}
           </div>
-          {adding ? (
+          {adding && newPersonProblem ? (
+            <div className="add-box">
+              <p className="muted">{newPersonProblem}</p>
+            </div>
+          ) : adding ? (
             <div className="add-box">
               {candidates.length ? (
                 <div className="row">
@@ -282,9 +296,11 @@ export function PersonPanel(props: Props) {
                     ))}
                   </select>
                   <button
-                    disabled={!existingId || busy}
+                    disabled={!existingId || !!existingProblem || busy}
                     onClick={() =>
                       act(async () => {
+                        const problem = relationProblem(adding, existingId);
+                        if (problem) throw new Error(problem);
                         await relate(adding, existingId);
                         setExistingId('');
                         setAdding(null);
@@ -295,6 +311,7 @@ export function PersonPanel(props: Props) {
                   </button>
                 </div>
               ) : null}
+              {existingProblem ? <p className="field-error">{existingProblem}</p> : null}
               <p className="muted">Or add someone new:</p>
               <PersonForm
                 initial={adding === 'child' || adding === 'parent' ? { lastName: person.lastName } : {}}

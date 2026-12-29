@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import type { PersonInput } from '../lib/types';
+import { NAME_MAX, PLACE_MAX, checkPerson, tidy, type PersonErrors } from '../lib/validation';
 
 interface Props {
   initial?: Partial<PersonInput>;
@@ -10,23 +11,29 @@ interface Props {
 
 export const EMPTY_PERSON: PersonInput = { firstName: '', lastName: '', livedIn: '', isLiving: true };
 
+type Field = keyof PersonErrors;
+
 export function PersonForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
   const [form, setForm] = useState<PersonInput>({ ...EMPTY_PERSON, ...initial });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A field shows its problem once you've left it, or after you press the button.
+  const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
+  const [submitted, setSubmitted] = useState(false);
 
+  const errors = checkPerson(form);
+  const shown = (f: Field) => ((touched[f] || submitted) && errors[f]) || null;
   const set = <K extends keyof PersonInput>(key: K, value: PersonInput[K]) => setForm((f) => ({ ...f, [key]: value }));
+  const blur = (f: Field) => setTouched((t) => ({ ...t, [f]: true }));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!form.firstName.trim() || !form.lastName.trim()) {
-      setError('First and last name are both needed.');
-      return;
-    }
+    setSubmitted(true);
+    if (Object.keys(errors).length) return;
     setBusy(true);
     setError(null);
     try {
-      await onSubmit(form);
+      await onSubmit({ ...form, firstName: tidy(form.firstName), lastName: tidy(form.lastName), livedIn: tidy(form.livedIn) });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -34,27 +41,42 @@ export function PersonForm({ initial, submitLabel, onSubmit, onCancel }: Props) 
     }
   };
 
+  const field = (f: Field, label: string, props: { maxLength: number; placeholder?: string; autoFocus?: boolean; autoComplete: string }) => (
+    <label className={shown(f) ? 'invalid' : undefined}>
+      {label}
+      <input
+        value={form[f]}
+        onChange={(e) => set(f, e.target.value)}
+        onBlur={() => blur(f)}
+        aria-invalid={!!shown(f)}
+        aria-describedby={shown(f) ? `${f}-error` : undefined}
+        // A little room over the limit so the message can explain, instead of typing silently stopping.
+        maxLength={props.maxLength + 20}
+        placeholder={props.placeholder}
+        autoFocus={props.autoFocus}
+        autoComplete={props.autoComplete}
+        autoCapitalize="words"
+        spellCheck={false}
+      />
+      {shown(f) ? (
+        <span className="field-error" id={`${f}-error`} role="alert">
+          {shown(f)}
+        </span>
+      ) : null}
+    </label>
+  );
+
   return (
-    <form className="person-form" onSubmit={submit}>
+    <form className="person-form" onSubmit={submit} noValidate>
       <div className="row">
-        <label>
-          First name
-          <input value={form.firstName} onChange={(e) => set('firstName', e.target.value)} maxLength={100} required autoFocus />
-        </label>
-        <label>
-          Last name
-          <input value={form.lastName} onChange={(e) => set('lastName', e.target.value)} maxLength={100} required />
-        </label>
+        {field('firstName', 'First name', { maxLength: NAME_MAX, autoFocus: true, autoComplete: 'off' })}
+        {field('lastName', 'Last name', { maxLength: NAME_MAX, autoComplete: 'off' })}
       </div>
-      <label>
-        Generally where they lived
-        <input
-          value={form.livedIn}
-          onChange={(e) => set('livedIn', e.target.value)}
-          placeholder="e.g. Ponce, Puerto Rico"
-          maxLength={200}
-        />
-      </label>
+      {field('livedIn', 'Generally where they lived (optional)', {
+        maxLength: PLACE_MAX,
+        placeholder: 'e.g. Ponce, Puerto Rico',
+        autoComplete: 'off',
+      })}
       <fieldset className="living">
         <legend>Status</legend>
         <label className="inline">
@@ -64,6 +86,7 @@ export function PersonForm({ initial, submitLabel, onSubmit, onCancel }: Props) 
           <input type="radio" checked={!form.isLiving} onChange={() => set('isLiving', false)} /> Deceased
         </label>
       </fieldset>
+      {submitted && Object.keys(errors).length ? <p className="error">Fix the highlighted fields to continue.</p> : null}
       {error ? <p className="error">{error}</p> : null}
       <div className="actions">
         <button type="submit" className="primary" disabled={busy}>
