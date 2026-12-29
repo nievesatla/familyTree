@@ -5,6 +5,8 @@ import { api } from '../data/useFamilyData';
 import { personKey, type Person, type PersonLink, type Relationship, type Tree } from '../lib/types';
 import { checkRelationship } from '../lib/validation';
 import { PersonForm } from './PersonForm';
+import { PersonSearch } from './PersonSearch';
+import { splitName } from '../data/backend';
 
 interface Props {
   /** "sheet" slides up from the bottom (phones), "side" sits beside the tree (iPad, desktop). */
@@ -91,6 +93,8 @@ export function PersonPanel(props: Props) {
   const [adding, setAdding] = useState<AddKind | null>(null);
   const [existingId, setExistingId] = useState('');
   const [linkTarget, setLinkTarget] = useState('');
+  // Name typed in the search box with no match, used to start the new-person form.
+  const [prefill, setPrefill] = useState<{ firstName: string; lastName: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -274,7 +278,11 @@ export function PersonPanel(props: Props) {
           <h4>Add a relative</h4>
           <div className="actions">
             {(['parent', 'partner', 'child'] as AddKind[]).map((k) => (
-              <button key={k} className={adding === k ? 'primary' : ''} onClick={() => setAdding(adding === k ? null : k)}>
+              <button key={k} className={adding === k ? 'primary' : ''} onClick={() => {
+                  setAdding(adding === k ? null : k);
+                  setExistingId('');
+                  setPrefill(null);
+                }}>
                 + {k[0].toUpperCase() + k.slice(1)}
               </button>
             ))}
@@ -287,15 +295,23 @@ export function PersonPanel(props: Props) {
             <div className="add-box">
               {candidates.length ? (
                 <div className="row">
-                  <select value={existingId} onChange={(e) => setExistingId(e.target.value)}>
-                    <option value="">Pick someone already in the family…</option>
-                    {candidates.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {fullName(p)}
-                      </option>
-                    ))}
-                  </select>
+                  <PersonSearch
+                    key={adding}
+                    label={`Find someone already in the family to add as a ${adding}`}
+                    placeholder="Search the family by name…"
+                    items={candidates.map((p) => ({
+                      key: p.id,
+                      name: fullName(p),
+                      detail: p.livedIn || undefined,
+                      extra: p.livedIn,
+                      disabledReason: relationProblem(adding, p.id),
+                    }))}
+                    selectedKey={existingId}
+                    onChange={setExistingId}
+                    onAddNew={(typed) => setPrefill(splitName(typed))}
+                  />
                   <button
+                    className={existingId && !existingProblem ? 'primary' : ''}
                     disabled={!existingId || !!existingProblem || busy}
                     onClick={() =>
                       act(async () => {
@@ -307,20 +323,28 @@ export function PersonPanel(props: Props) {
                       })
                     }
                   >
-                    Add
+                    Add as {adding}
                   </button>
                 </div>
               ) : null}
               {existingProblem ? <p className="field-error">{existingProblem}</p> : null}
               <p className="muted">Or add someone new:</p>
               <PersonForm
-                initial={adding === 'child' || adding === 'parent' ? { lastName: person.lastName } : {}}
+                key={prefill ? `${prefill.firstName} ${prefill.lastName}` : 'blank'}
+                initial={{
+                  ...(adding === 'child' || adding === 'parent' ? { lastName: person.lastName } : {}),
+                  ...(prefill ? { firstName: prefill.firstName, ...(prefill.lastName ? { lastName: prefill.lastName } : {}) } : {}),
+                }}
                 submitLabel={`Add ${adding}`}
-                onCancel={() => setAdding(null)}
+                onCancel={() => {
+                  setAdding(null);
+                  setPrefill(null);
+                }}
                 onSubmit={async (input) => {
                   const id = await api.addPerson(person.treeId, input, uid);
                   await relate(adding, id);
                   setAdding(null);
+                  setPrefill(null);
                 }}
               />
             </div>
@@ -349,14 +373,18 @@ export function PersonPanel(props: Props) {
         </ul>
         {canEdit && linkCandidates.length ? (
           <div className="row">
-            <select value={linkTarget} onChange={(e) => setLinkTarget(e.target.value)}>
-              <option value="">Link to the same person in another of your trees…</option>
-              {linkCandidates.map((p) => (
-                <option key={personKey(p.treeId, p.id)} value={personKey(p.treeId, p.id)}>
-                  {fullName(p)} ({treeName(p.treeId)})
-                </option>
-              ))}
-            </select>
+            <PersonSearch
+              label="Find the same person in another of your trees"
+              placeholder="Search your other trees by name…"
+              items={linkCandidates.map((p) => ({
+                key: personKey(p.treeId, p.id),
+                name: fullName(p),
+                detail: [p.livedIn, treeName(p.treeId)].filter(Boolean).join(' · '),
+                extra: `${p.livedIn} ${treeName(p.treeId)}`,
+              }))}
+              selectedKey={linkTarget}
+              onChange={setLinkTarget}
+            />
             <button
               disabled={!linkTarget || busy}
               onClick={() =>
