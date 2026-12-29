@@ -44,16 +44,17 @@ npm run build                # typecheck and production build
 
 ## Turning on real sign-in (one-time setup, only the project owner can do these)
 
-Status (Dec 29): Firebase project, Firestore, Storage, Google sign-in, the authorized domain, the security rules and the six repo variables are set up. Apple sign-in (step 5) is still to do. Each deploy's "Report whether Firebase settings are present" step says whether the build found the settings.
+Status (Dec 29): Firebase project, Firestore, Storage, Google sign-in, the authorized domain, the security rules and the six repo variables are set up. Apple sign-in (step 5) is still to do, so the Apple button is hidden. Each deploy's "Report whether Firebase settings are present" step says whether the build found the settings.
 
 1. **Create a Firebase project** at https://console.firebase.google.com and add a Web app. Copy its config values into `.env.local` (local) and into the repo's Actions variables (for the deployed site): Settings > Secrets and variables > Actions > Variables, names `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`.
 2. **Firestore:** Build > Firestore Database > Create database (production mode).
 3. **Storage (photos):** Build > Storage > Get started. New Storage buckets need the pay-as-you-go (Blaze) plan; the free allowance still applies.
 4. **Google sign-in:** Authentication > Sign-in method > Google > Enable.
-5. **Apple sign-in:** needs an Apple Developer account.
-   - In Apple Developer: create a Services ID (for example `com.yourname.familytree.web`), enable Sign in with Apple on it, and add the return URL that Firebase shows (`https://<project>.firebaseapp.com/__/auth/handler`) and the domain `<project>.firebaseapp.com`.
-   - Create a Sign in with Apple key and note the Key ID and your Team ID.
-   - In Firebase: Authentication > Sign-in method > Apple > Enable, then paste the Services ID, Team ID, Key ID and private key.
+5. **Apple sign-in:** needs an Apple Developer Program membership. The "Continue with Apple" button stays hidden until the last step.
+   - In Apple Developer > Certificates, Identifiers & Profiles > Identifiers: make sure the App ID you'll use as the primary one has Sign in with Apple ticked, then create a Services ID (for example `com.yourname.familytree.web`), enable Sign in with Apple on it, and under Configure add the domain `<project>.firebaseapp.com` and the return URL `https://<project>.firebaseapp.com/__/auth/handler`.
+   - Under Keys: create a key with Sign in with Apple enabled, download the `.p8` file (Apple lets you download it once), and note its Key ID and your Team ID (top right of the developer site).
+   - In Firebase: Authentication > Sign-in method > Add new provider > Apple > Enable. Paste the Services ID, then under OAuth code flow configuration the Team ID, Key ID and the whole contents of the `.p8` file.
+   - Turn the button on: add a repo Actions variable `VITE_APPLE_SIGN_IN` with the value `true`, then re-run the latest deploy (or push to `main`).
 6. **Authorized domains:** Authentication > Settings > Authorized domains > add `nievesatla.github.io`.
 7. **Deploy rules and indexes:**
    ```sh

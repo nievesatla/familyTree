@@ -32,6 +32,16 @@ export function chooseSignInMethod(env: SignInEnvironment): SignInMethod {
   return env.homeScreenApp ? 'unsupported' : 'popup';
 }
 
+/**
+ * Whether to show the "Continue with Apple" button. It stays hidden until
+ * Apple is set up in Apple Developer and Firebase, because until then the
+ * button only leads to an error. Turn it on with VITE_APPLE_SIGN_IN=true
+ * (a repo variable for the deployed site, .env.local for local runs).
+ */
+export function isAppleSignInEnabled(flag: string | undefined): boolean {
+  return (flag ?? '').trim().toLowerCase() === 'true';
+}
+
 /** True when the page was opened from an iOS Home Screen icon. */
 export function isHomeScreenApp(): boolean {
   if (typeof window === 'undefined') return false;
@@ -51,6 +61,9 @@ export function friendlyAuthError(e: unknown): string {
   }
   if (code === 'auth/unauthorized-domain') {
     return 'This web address isn’t on the sign-in allow list yet. In Firebase, add it under Authentication > Settings > Authorized domains.';
+  }
+  if (code === 'auth/operation-not-allowed') {
+    return 'This sign-in option isn’t turned on yet. In Firebase, enable it under Authentication > Sign-in method.';
   }
   if (code === 'auth/network-request-failed') return 'Sign-in couldn’t reach the network. Check your connection and try again.';
   return message;
