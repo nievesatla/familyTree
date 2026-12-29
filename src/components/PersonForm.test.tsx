@@ -21,6 +21,17 @@ describe('PersonForm checks', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it('does not flag an empty field you only passed through', () => {
+    render(<PersonForm submitLabel="Add child" onSubmit={vi.fn(async (_input: PersonInput) => {})} />);
+    const [first] = screen.getAllByRole('textbox');
+    fireEvent.focus(first);
+    fireEvent.blur(first);
+    expect(screen.queryByText(/First name is needed/)).toBeNull();
+    fireEvent.change(first, { target: { value: 'M4' } });
+    fireEvent.blur(first);
+    expect(screen.getByText(/can't have numbers/)).toBeTruthy();
+  });
+
   it('saves tidied values when everything is fine', async () => {
     const onSubmit = vi.fn(async (_input: PersonInput) => {});
     render(<PersonForm submitLabel="Add child" onSubmit={onSubmit} />);

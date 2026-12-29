@@ -14,17 +14,21 @@ export const EMPTY_PERSON: PersonInput = { firstName: '', lastName: '', livedIn:
 type Field = keyof PersonErrors;
 
 export function PersonForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
-  const [form, setForm] = useState<PersonInput>({ ...EMPTY_PERSON, ...initial });
+  const [start] = useState<PersonInput>({ ...EMPTY_PERSON, ...initial });
+  const [form, setForm] = useState<PersonInput>(start);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // A field shows its problem once you've left it, or after you press the button.
+  // A field shows its problem once you've typed in it and left it, or after you press the button.
+  // Just passing through an empty field (or tapping elsewhere) doesn't flag it.
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [submitted, setSubmitted] = useState(false);
 
   const errors = checkPerson(form);
   const shown = (f: Field) => ((touched[f] || submitted) && errors[f]) || null;
   const set = <K extends keyof PersonInput>(key: K, value: PersonInput[K]) => setForm((f) => ({ ...f, [key]: value }));
-  const blur = (f: Field) => setTouched((t) => ({ ...t, [f]: true }));
+  const blur = (f: Field) => {
+    if (form[f] !== start[f]) setTouched((t) => ({ ...t, [f]: true }));
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
